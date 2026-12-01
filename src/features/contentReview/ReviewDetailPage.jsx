@@ -3,7 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { vi } from 'date-fns/locale'
+import { Pencil } from 'lucide-react'
 import Badge from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import ErrorState from '@/components/ui/ErrorState'
 import { SkeletonText } from '@/components/ui/Skeleton'
@@ -13,7 +15,7 @@ import { fetchContentReviewDetail } from './contentReviewApi'
 import PendingDecisionBar from './PendingDecisionBar'
 import MaterialDetailView, { reviewItemOf } from './MaterialDetailView'
 import ReviewPreview, { useReviewCurrent } from './ReviewPreview'
-import { ACTION_META, RESOURCE_LABEL, STATUS_META } from './reviewLabels'
+import { ACTION_META, RESOURCE_LABEL, STATUS_META, isResubmitted, resubmitRoute } from './reviewLabels'
 
 const timeAgo = (value) => {
   try {
@@ -78,6 +80,8 @@ function ReviewDetailPage() {
 
   const action = ACTION_META[detail.action] ?? { label: detail.action, tone: 'neutral' }
   const status = STATUS_META[detail.status] ?? { label: detail.status, tone: 'neutral' }
+  const resubmitted = isResubmitted(detail)
+  const editRoute = role === 'teacher' ? resubmitRoute(detail) : null
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5 p-6">
@@ -86,20 +90,32 @@ function ReviewDetailPage() {
           <Badge tone="neutral">{RESOURCE_LABEL[detail.resourceType] ?? detail.resourceType}</Badge>
           <Badge tone={action.tone}>{action.label}</Badge>
           <Badge tone={status.tone}>{status.label}</Badge>
+          {resubmitted && <Badge tone="warning">Gửi lại lần {detail.revision}</Badge>}
           <span className="text-sm text-ink-muted">
             {isAdmin ? `${detail.requestedByEmail || 'Giáo viên'} · ` : ''}gửi {timeAgo(detail.createdAt)}
-            {detail.revision > 1 ? ` · sửa lần ${detail.revision}` : ''}
+            {resubmitted ? ` · gửi lại ${timeAgo(detail.updatedAt)}` : detail.revision > 1 ? ` · sửa lần ${detail.revision}` : ''}
           </span>
+          {editRoute && (
+            <Button size="sm" icon={Pencil} className="ml-auto" onClick={() => navigate(editRoute)}>
+              Sửa và gửi lại
+            </Button>
+          )}
         </div>
         {detail.reviewNote && (
           <div
             className={
               detail.status === 'REJECTED'
                 ? 'rounded-lg bg-[#FEE2E2] px-3 py-2 text-sm text-[#B91C1C]'
-                : 'rounded-lg bg-canvas px-3 py-2 text-sm text-ink'
+                : resubmitted
+                  ? 'rounded-lg bg-[#FEF3C7] px-3 py-2 text-sm text-[#A16207]'
+                  : 'rounded-lg bg-canvas px-3 py-2 text-sm text-ink'
             }
           >
-            {detail.status === 'REJECTED' ? 'Lý do từ chối: ' : 'Ghi chú: '}
+            {detail.status === 'REJECTED'
+              ? 'Lý do từ chối: '
+              : resubmitted
+                ? 'Lần trước bị từ chối vì: '
+                : 'Ghi chú: '}
             {detail.reviewNote}
           </div>
         )}

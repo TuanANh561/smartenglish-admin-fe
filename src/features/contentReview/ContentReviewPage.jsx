@@ -15,7 +15,7 @@ import { SkeletonText } from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/store/authStore";
 import { fetchContentReviews } from "./contentReviewApi";
 import ClassReviewsPanel from "./ClassReviewsPanel";
-import { ACTION_META, RESOURCE_LABEL, STATUS_META } from "./reviewLabels";
+import { ACTION_META, RESOURCE_LABEL, STATUS_META, isResubmitted } from "./reviewLabels";
 
 const STATUS_TABS = [
   { value: "PENDING", label: "Chờ duyệt" },
@@ -154,9 +154,11 @@ function ContentReviewPage() {
                           </p>
                           <p className="text-xs text-ink-muted">
                             {RESOURCE_LABEL[r.resourceType] ?? r.resourceType}
-                            {r.revision > 1
-                              ? ` · đã sửa ${r.revision} lần`
-                              : ""}
+                            {isResubmitted(r)
+                              ? ` · gửi lại lần ${r.revision}`
+                              : r.revision > 1
+                                ? ` · đã sửa ${r.revision} lần`
+                                : ""}
                           </p>
                         </td>
                         <td className="px-3 py-3">
@@ -181,7 +183,9 @@ function ContentReviewPage() {
                           >
                             {isAdmin && r.status === "PENDING"
                               ? "Xem và duyệt"
-                              : "Xem"}
+                              : !isAdmin && r.status === "REJECTED"
+                                ? "Xem và sửa"
+                                : "Xem"}
                           </Button>
                         </td>
                       </tr>

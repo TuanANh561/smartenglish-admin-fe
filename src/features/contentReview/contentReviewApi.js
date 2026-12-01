@@ -53,7 +53,7 @@ export async function loadPendingOr(id, load, normalize = (x) => x) {
 export async function savePendingOr(id, payload, send) {
   const reqId = pendingRequestId(id)
   if (!reqId) return send()
-  await reviseContentReview(reqId, payload)
-  notifyPendingReview('Đã cập nhật nội dung đang chờ duyệt.')
+  const saved = await reviseContentReview(reqId, payload)
+  notifyPendingReview(saved?.resubmitted ? 'Đã sửa và gửi duyệt lại.' : 'Đã cập nhật nội dung đang chờ duyệt.')
   return { ...payload, id }
 }
