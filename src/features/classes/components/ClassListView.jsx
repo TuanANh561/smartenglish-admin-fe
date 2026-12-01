@@ -25,6 +25,13 @@ const STATUS_FILTERS = [
   { value: 'UPCOMING', label: 'Sắp diễn ra' },
   { value: 'ENDED', label: 'Đã kết thúc' },
 ]
+const TEACHER_STATUS_FILTERS = [
+  ...STATUS_FILTERS,
+  { value: 'PENDING_APPROVAL', label: 'Chờ duyệt' },
+  { value: 'REJECTED', label: 'Bị từ chối' },
+]
+// Lọc tại trình duyệt: lớp chờ duyệt / bị từ chối không phải trạng thái hoạt động của lớp
+const CLIENT_FILTERS = new Set(['PENDING_APPROVAL', 'REJECTED'])
 
 const PAGE_SIZE = 10
 
@@ -102,7 +109,7 @@ export default function ClassListView({ onViewClass }) {
     try {
       // Nếu là giáo viên, backend tự lọc theo JWT. Admin thì lấy tất cả lớp học trong hệ thống.
       const data = await getTeacherClasses({
-        status: statusFilter || undefined,
+        status: CLIENT_FILTERS.has(statusFilter) ? undefined : statusFilter || undefined,
         search: search.trim() || undefined,
       })
       setClasses(Array.isArray(data) ? data : [])
@@ -179,7 +186,12 @@ export default function ClassListView({ onViewClass }) {
   }
 
   // Client-side pagination
+  const rejectedCount = classes.filter((c) => c.status === 'REJECTED').length
   const filtered = classes.filter((c) => {
+    // Lớp bị từ chối chưa từng hoạt động: admin không cần thấy, giáo viên xem riêng ở bộ lọc "Bị từ chối"
+    if (c.status === 'REJECTED' && (isAdmin || statusFilter !== 'REJECTED')) return false
+    if (statusFilter === 'REJECTED' && c.status !== 'REJECTED') return false
+    if (statusFilter === 'PENDING_APPROVAL' && c.status !== 'PENDING_APPROVAL' && !c.pendingAction) return false
     if (!search.trim()) return true
     const q = search.toLowerCase()
     const name = (c.name || '').toLowerCase()
@@ -193,17 +205,33 @@ export default function ClassListView({ onViewClass }) {
 
   return (
     <div className="space-y-4">
+      {!isAdmin && rejectedCount > 0 && statusFilter !== 'REJECTED' && (
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FEE2E2] px-4 py-2.5 text-sm text-[#B91C1C]">
+          <span>{rejectedCount} lớp bị từ chối, sửa lại để gửi duyệt lần nữa</span>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('REJECTED')
+              setPage(1)
+            }}
+            className="cursor-pointer font-medium hover:underline"
+          >
+            Xem
+          </button>
+        </div>
+      )}
+
       {/* Teacher Quota & Premium Banner — chỉ hiện với giáo viên, tuyệt đối KHÔNG hiện với admin */}
       {!isAdmin && quota && (
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white via-indigo-50/20 to-blue-50/30 p-5 shadow-xs transition-all">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600/10 text-indigo-600 shadow-inner">
-                <Crown size={24} className="text-indigo-600" />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-600/10 text-brand-600 shadow-inner">
+                <Crown size={24} className="text-brand-600" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-200/30 px-2.5 py-0.5 rounded-full border border-brand-200/30">
                     {quota.planName || 'Gói Khởi Đầu (Starter)'}
                   </span>
                   {quota.isPremium ? (
@@ -236,7 +264,7 @@ export default function ClassListView({ onViewClass }) {
                         ? 'bg-rose-500'
                         : quota.activeClasses >= quota.maxClasses * 0.7
                         ? 'bg-amber-500'
-                        : 'bg-indigo-600'
+                        : 'bg-brand-600'
                     }`}
                     style={{
                       width: `${Math.min(100, Math.round((quota.activeClasses / (quota.maxClasses || 1)) * 100))}%`,
@@ -265,7 +293,7 @@ export default function ClassListView({ onViewClass }) {
               <button
                 type="button"
                 onClick={() => navigate('/app/goi-dich-vu')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:shadow-md cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-navy-700 hover:bg-navy-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer shrink-0"
               >
                 <Sparkles size={14} />
                 <span>Nâng cấp gói</span>
@@ -309,7 +337,7 @@ export default function ClassListView({ onViewClass }) {
               }}
               size="sm"
               containerClassName="w-36 shrink-0"
-              options={STATUS_FILTERS}
+              options={isAdmin ? STATUS_FILTERS : TEACHER_STATUS_FILTERS}
             />
 
             {/* Nút nâng cấp — chỉ hiện với giáo viên khi đã hết quota */}
@@ -351,7 +379,7 @@ export default function ClassListView({ onViewClass }) {
 
         {/* Table */}
         <div className="w-full overflow-x-auto">
-          <table className="w-full text-left text-sm table-fixed">
+          <table className="w-full min-w-[980px] text-left text-sm table-fixed">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/40 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <th className={`px-3 py-3 ${isAdmin ? 'w-[22%]' : 'w-[29%]'} whitespace-nowrap`}>TÊN LỚP</th>
@@ -405,7 +433,11 @@ export default function ClassListView({ onViewClass }) {
                             <span className="font-bold text-slate-900 text-sm tracking-tight truncate block" title={cls.name}>
                               {cls.name}
                             </span>
-                            {cls.description && (
+                            {cls.status === 'REJECTED' && cls.reviewNote ? (
+                              <span className="mt-0.5 block truncate text-xs text-[#B91C1C]" title={cls.reviewNote}>
+                                Lý do: {cls.reviewNote}
+                              </span>
+                            ) : cls.description && (
                               <span className="text-xs text-slate-400 truncate block mt-0.5" title={cls.description}>
                                 {cls.description}
                               </span>
@@ -434,14 +466,14 @@ export default function ClassListView({ onViewClass }) {
                       {/* Giáo trình khóa học */}
                       <td className="px-2.5 py-3">
                         {(() => {
-                          const courseIds = getClassCourseIds(cls.id, cls.courseId)
+                          const courseIds = getClassCourseIds(cls)
                           if (courseIds.length > 1) {
                             return (
                               <div
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50/90 border border-indigo-200/80 px-2 py-1 text-xs font-semibold text-indigo-700 max-w-full min-w-0 shadow-2xs"
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-200/30 border border-brand-200/80 px-2 py-1 text-xs font-semibold text-brand-600 max-w-full min-w-0 shadow-2xs"
                                 title={`${courseIds.length} khóa học giáo trình áp dụng cho lớp`}
                               >
-                                <BookOpen size={13} className="shrink-0 text-indigo-600" />
+                                <BookOpen size={13} className="shrink-0 text-brand-600" />
                                 <span className="truncate">{courseIds.length} khóa học</span>
                               </div>
                             )
@@ -564,7 +596,7 @@ export default function ClassListView({ onViewClass }) {
 
       {/* Upgrade Prompt Modal */}
       {upgradeModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-100">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 mb-4">
               <Crown size={24} />
@@ -587,7 +619,7 @@ export default function ClassListView({ onViewClass }) {
                   setUpgradeModal({ open: false, message: '' })
                   navigate('/app/goi-dich-vu')
                 }}
-                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 rounded-xl bg-navy-700 hover:bg-navy-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
               >
                 <Sparkles size={14} />
                 <span>Xem các gói Premium</span>

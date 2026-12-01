@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { fetchCoursesApi } from '@/features/courses/courseApi'
 import { useAuthStore } from '@/store/authStore'
-import { getClassCourseIds, setClassCourseIds } from '../classCourseHelper'
+import { getClassCourseIds } from '../classCourseHelper'
 import Badge from '@/components/ui/Badge'
 import Select from '@/components/ui/Select'
 import useCtrlSave from '@/hooks/useCtrlSave'
@@ -75,7 +75,7 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
   // 2. Điền form khi mở hoặc chuyển lớp
   useEffect(() => {
     if (initialData) {
-      const initialIds = getClassCourseIds(initialData.id, initialData.courseId)
+      const initialIds = getClassCourseIds(initialData)
       setSelectedCourseIds(initialIds)
       setFormData({
         name: initialData.name || '',
@@ -231,6 +231,7 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
         name: formData.name.trim(),
         description: formData.description?.trim() || null,
         courseId: primaryId,
+        courseIds: selectedCourseIds.map(Number),
         courseTitle: primaryCourse ? (primaryCourse.title || primaryCourse.titleVi || '') : (formData.courseTitle || null),
         cefrTarget: formData.cefrTarget,
         maxStudents: Number(formData.maxStudents),
@@ -242,14 +243,7 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
         payload.joinCode = formData.joinCode.trim().toUpperCase()
       }
 
-      const result = await onSubmit(payload)
-
-      // Cập nhật persistent mapping cho các khóa học của lớp
-      const targetClassId = initialData?.id || result?.id || result?.data?.id
-      if (targetClassId) {
-        setClassCourseIds(targetClassId, selectedCourseIds)
-      }
-
+      await onSubmit(payload)
       onClose()
     } catch (err) {
       setErrors((prev) => ({
@@ -277,10 +271,10 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4 overflow-y-auto"
       onKeyDown={handleKeyDown}
     >
-      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-line animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
+      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-lg border border-line animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
         {/* ─── 1. HEADER CỐ ĐỊNH ─── */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-line bg-surface shrink-0">
           <div className="flex items-center gap-2.5">
@@ -394,7 +388,7 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
                       Sĩ số tối đa <span className="text-red-500">*</span>
                     </label>
                     {quota?.maxStudentsPerClass && (
-                      <span className="text-[10px] font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
+                      <span className="text-xs font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
                         Gói: {quota.maxStudentsPerClass} HV
                       </span>
                     )}
@@ -543,7 +537,7 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
                     type="button"
                     onClick={() => setCourseTab(t.key)}
                     className={cn(
-                      'px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
+                      'px-2.5 py-0.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
                       courseTab === t.key
                         ? 'bg-navy-900 text-white shadow-2xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
@@ -601,16 +595,16 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
                                 {c.title || c.titleVi}
                               </span>
                               {isSystemCourse(c) ? (
-                                <span className="text-[9px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 shrink-0">
+                                <span className="text-xs font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 shrink-0">
                                   Hệ thống
                                 </span>
                               ) : isMyCourse(c) ? (
-                                <span className="text-[9px] font-bold text-brand-700 bg-brand-50 px-1.5 py-0.2 rounded border border-brand-200 shrink-0">
+                                <span className="text-xs font-bold text-brand-700 bg-brand-50 px-1.5 py-0.2 rounded border border-brand-200 shrink-0">
                                   Của tôi
                                 </span>
                               ) : null}
                             </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-ink-muted mt-0.5">
+                            <div className="flex items-center gap-1.5 text-xs text-ink-muted mt-0.5">
                               <span>CEFR {c.level || c.cefrLevelMin || 'All'}</span>
                               <span>&bull;</span>
                               <span>{c.lessonCount || 0} bài</span>
@@ -626,7 +620,7 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
               </div>
 
               {/* Ghi chú lộ trình ở dưới */}
-              <div className="mt-2.5 p-2 rounded-xl bg-slate-50 border border-line flex items-center gap-1.5 text-[11px] text-slate-500 shrink-0">
+              <div className="mt-2.5 p-2 rounded-xl bg-slate-50 border border-line flex items-center gap-1.5 text-xs text-slate-500 shrink-0">
                 <Info size={13} className="text-brand-600 shrink-0" />
                 <span className="truncate">
                   {selectedCourseIds.length > 0
@@ -642,7 +636,7 @@ export default function ClassFormModal({ isOpen, onClose, initialData, onSubmit,
         <div className="flex items-center justify-between px-6 py-3.5 border-t border-line bg-surface shrink-0">
           <div className="hidden sm:flex items-center gap-2 text-xs text-ink-muted">
             <span className="font-medium">Phím tắt:</span>
-            <kbd className="px-1.5 py-0.5 rounded border border-line bg-canvas font-mono text-[10px] font-bold text-slate-600">
+            <kbd className="px-1.5 py-0.5 rounded border border-line bg-canvas font-mono text-xs font-bold text-slate-600">
               Ctrl + S
             </kbd>
             <span>để lưu nhanh</span>

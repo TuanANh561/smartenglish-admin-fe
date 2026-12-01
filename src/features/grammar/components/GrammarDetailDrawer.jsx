@@ -12,7 +12,7 @@ const LEVEL_TONE = {
   C2: 'danger',
 }
 
-export default function GrammarDetailDrawer({ activeLesson, onClose, onEdit, footer }) {
+export default function GrammarDetailDrawer({ activeLesson, onClose, onEdit, footer, inline = false }) {
   if (!activeLesson) return null
 
   return (
@@ -21,6 +21,7 @@ export default function GrammarDetailDrawer({ activeLesson, onClose, onEdit, foo
       onClose={onClose}
       title={activeLesson.title}
       className="max-w-lg"
+      inline={inline}
     >
       <div className="space-y-5 text-sm">
         {/* Badges */}

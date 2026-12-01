@@ -27,14 +27,15 @@ import { LEVEL_COLOR, formatTeacherName } from '../../classConstants'
 import {
   getClassCourseIds,
   getHydratedCoursesForClass,
-  attachCourseToClass,
-  detachCourseFromClass,
+  buildCourseUpdatePayload,
 } from '../../classCourseHelper'
+import { updateClass } from '../../classApi'
 
 export default function ClassCoursesTab({
   cls,
   canEdit = true,
   onCreateAssignmentWithCourse,
+  onClassUpdated,
 }) {
   const navigate = useNavigate()
   const [allCourses, setAllCourses] = useState([])
@@ -50,7 +51,7 @@ export default function ClassCoursesTab({
       const data = await fetchCoursesApi()
       const list = Array.isArray(data) ? data : []
       setAllCourses(list)
-      const hydrated = getHydratedCoursesForClass(cls?.id, cls, list)
+      const hydrated = getHydratedCoursesForClass(cls, list)
       setAttachedCourses(hydrated)
       // Mở rộng bài học của khóa học đầu tiên nếu có
       if (hydrated.length > 0 && !expandedCourseId) {
@@ -58,7 +59,7 @@ export default function ClassCoursesTab({
       }
     } catch (err) {
       console.warn('Lỗi tải danh sách khóa học cho ClassCoursesTab:', err)
-      const fallback = getHydratedCoursesForClass(cls?.id, cls, [])
+      const fallback = getHydratedCoursesForClass(cls, [])
       setAttachedCourses(fallback)
     } finally {
       setLoading(false)
@@ -69,22 +70,36 @@ export default function ClassCoursesTab({
     if (cls?.id) {
       loadCourses()
     }
-  }, [cls?.id, cls?.courseId])
+  }, [cls?.id, cls?.courseId, cls?.courseIds])
 
-  const handleAttach = (courseId) => {
-    attachCourseToClass(cls.id, courseId)
-    const updated = getHydratedCoursesForClass(cls.id, cls, allCourses)
-    setAttachedCourses(updated)
-    setIsAttachModalOpen(false)
-    toast.success('Đã gắn khóa học vào lớp thành công!')
+  const saveCourseIds = async (courseIds, successMessage) => {
+    try {
+      const updated = await updateClass(cls.id, buildCourseUpdatePayload(cls, courseIds, allCourses))
+      const nextCls = updated || { ...cls, courseIds, courseId: courseIds[0] ?? null }
+      setAttachedCourses(getHydratedCoursesForClass(nextCls, allCourses))
+      onClassUpdated?.(nextCls)
+      toast.success(successMessage)
+      return true
+    } catch (err) {
+      toast.error(err?.message || 'Không thể cập nhật khóa học của lớp')
+      return false
+    }
+  }
+
+  const handleAttach = async (courseId) => {
+    const current = getClassCourseIds(cls)
+    if (current.includes(Number(courseId))) return
+    if (await saveCourseIds([...current, Number(courseId)], 'Đã gắn khóa học vào lớp')) {
+      setIsAttachModalOpen(false)
+    }
   }
 
   const handleDetach = (courseId, courseTitle) => {
-    if (window.confirm(`Bạn có chắc chắn muốn gỡ khóa học "${courseTitle}" khỏi lớp này không?`)) {
-      detachCourseFromClass(cls.id, courseId)
-      const updated = getHydratedCoursesForClass(cls.id, cls, allCourses)
-      setAttachedCourses(updated)
-      toast.success('Đã gỡ khóa học khỏi lớp!')
+    if (window.confirm(`Gỡ khóa học "${courseTitle}" khỏi lớp này?`)) {
+      saveCourseIds(
+        getClassCourseIds(cls).filter((id) => id !== Number(courseId)),
+        'Đã gỡ khóa học khỏi lớp',
+      )
     }
   }
 
@@ -115,7 +130,7 @@ export default function ClassCoursesTab({
             <h3 className="text-base font-bold text-slate-900">
               Giáo trình khóa học áp dụng ({attachedCourses.length} khóa học)
             </h3>
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 border border-slate-200">
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 border border-slate-200">
               <CheckCircle2 size={12} className="text-emerald-500" /> Đang hoạt động
             </span>
           </div>
@@ -191,12 +206,12 @@ export default function ClassCoursesTab({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
                         <span
-                          className="px-2 py-0.5 rounded-md text-[11px] font-bold"
+                          className="px-2 py-0.5 rounded-md text-xs font-bold"
                           style={{ backgroundColor: levelStyle.bg, color: levelStyle.text }}
                         >
                           CEFR {levelKey}
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
                           {course.category || course.categoryLabel || 'Luyện thi & Giao tiếp'}
                         </span>
                         <span className="text-xs text-slate-400 font-mono">
@@ -286,7 +301,7 @@ export default function ClassCoursesTab({
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                         Danh sách bài học trong giáo trình ({lessons.length} bài)
                       </span>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         Nhấn vào bài để xem chi tiết nội dung
                       </span>
                     </div>
@@ -311,7 +326,7 @@ export default function ClassCoursesTab({
                                 <h5 className="truncate text-xs font-bold text-slate-800 group-hover:text-brand-600 transition-colors">
                                   {lesson.title || lesson.titleVi}
                                 </h5>
-                                <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
+                                <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400">
                                   <span className="flex items-center gap-1">
                                     {getLessonTypeIcon(lesson.lessonType || lesson.type)}
                                     <span>{lesson.lessonType || 'VOCABULARY'}</span>
@@ -432,7 +447,7 @@ function AttachCourseModal({
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto animate-in fade-in duration-150">
       <div className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl border border-slate-200">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
@@ -501,16 +516,16 @@ function AttachCourseModal({
                             {c.title || c.titleVi}
                           </h5>
                           {systemCourse ? (
-                            <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                            <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
                               Hệ thống
                             </span>
                           ) : myCourse ? (
-                            <span className="text-[10px] font-semibold text-brand-700 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
+                            <span className="text-xs font-semibold text-brand-700 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
                               Của tôi
                             </span>
                           ) : null}
                         </div>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                        <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
                           <span>CEFR: {c.level || c.cefrLevelMin || 'All'}</span>
                           <span>&bull;</span>
                           <span>{c.lessonCount || 0} bài học</span>

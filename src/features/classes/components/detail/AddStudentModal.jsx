@@ -36,7 +36,7 @@ export default function AddStudentModal({ isOpen, onClose, onAddMember }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
       <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2 text-slate-800">
@@ -71,7 +71,7 @@ export default function AddStudentModal({ isOpen, onClose, onAddMember }) {
               placeholder="VD: 3, 4, 5..."
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
             />
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-xs text-slate-400">
               Nhập mã định danh người dùng trong hệ thống cần ghi danh vào lớp.
             </p>
           </div>

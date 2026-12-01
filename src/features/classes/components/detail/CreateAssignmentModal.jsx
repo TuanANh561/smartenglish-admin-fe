@@ -164,12 +164,13 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
     const fetchMaterials = async () => {
       setLoadingMaterials(true)
       try {
-        const courseIds = getClassCourseIds(cls?.id, cls?.courseId)
-        // Mở từ tab Khóa học → chỉ lấy bài học của đúng khóa đó
-        const primaryCourseId = preset?.courseId || courseIds[0] || cls?.courseId || 1
+        // Mở từ tab Khóa học → chỉ lấy bài học của đúng khóa đó; còn lại lấy bài học của mọi khóa gắn với lớp
+        const lessonCourseIds = preset?.courseId ? [preset.courseId] : getClassCourseIds(cls)
 
         const [lessonsRes, examsRes, readingsRes, listeningsRes, mineRes] = await Promise.allSettled([
-          api.get('/admin/lessons', { params: { courseId: primaryCourseId } }),
+          Promise.allSettled(
+            lessonCourseIds.map((courseId) => api.get('/admin/lessons', { params: { courseId } })),
+          ).then((results) => results.flatMap((r) => extractList(r))),
           api.get('/admin/exams', { params: { page: 0, size: 30 } }),
           api.get('/admin/reading-passages', { params: { page: 0, size: 30 } }),
           api.get('/admin/listening-lessons', { params: { page: 0, size: 30 } }),
@@ -254,7 +255,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
     return () => {
       active = false
     }
-  }, [isOpen, cls?.id, cls?.courseId, preset, isTeacher, user])
+  }, [isOpen, cls?.id, cls?.courseId, cls?.courseIds, preset, isTeacher, user])
 
   if (!isOpen) return null
 
@@ -377,7 +378,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
     )?.key || ''
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
       <div className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 my-auto">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2 text-slate-800">
@@ -419,7 +420,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                 <button
                   type="button"
                   onClick={() => setSourceMode('system')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     sourceMode === 'system'
                       ? 'bg-navy-800 text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -431,7 +432,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                 <button
                   type="button"
                   onClick={() => setSourceMode('upload')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     sourceMode === 'upload'
                       ? 'bg-navy-800 text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -496,7 +497,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                         <span className="font-semibold text-slate-700">
                           Bấm để chọn file học liệu từ máy tính
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                           Hỗ trợ PDF, Word (.docx), Audio (.mp3), Hình ảnh (Xem trực tiếp trên Web & Mobile)
                         </span>
                       </>
@@ -514,7 +515,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                           href={formData.attachmentUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-brand-600 hover:underline"
+                          className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline"
                         >
                           <span>Mở xem thử file</span>
                           <ExternalLink size={10} />
@@ -526,7 +527,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-white transition-colors cursor-pointer"
+                        className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-white transition-colors cursor-pointer"
                       >
                         Đổi file
                       </button>

@@ -170,7 +170,7 @@ export default function ClassAssignmentsTab({
                                 name: asm.attachmentName || asm.title || 'Tài liệu bài tập',
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-brand-600 hover:bg-brand-50 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-brand-600 hover:bg-brand-50 transition-colors cursor-pointer"
                           >
                             <Eye size={12} />
                             <span>Xem file</span>
@@ -180,7 +180,7 @@ export default function ClassAssignmentsTab({
                             target="_blank"
                             rel="noreferrer"
                             download={asm.attachmentName || true}
-                            className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+                            className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
                           >
                             <Download size={12} />
                             <span>Tải về</span>
@@ -253,8 +253,8 @@ export default function ClassAssignmentsTab({
 
       {/* Modal xem trước file học liệu ngay trên Web */}
       {previewFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <div className="flex items-center gap-2 min-w-0">
                 <FileText size={17} className="text-brand-600 shrink-0" />

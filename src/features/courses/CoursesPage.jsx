@@ -1,6 +1,7 @@
 import { ENDPOINTS } from '@/lib/endpoints'
 import { api } from '@/lib/api'
-import JsonImportModal from '@/components/ui/JsonImportModal'
+import MaterialImportModal from '@/components/ui/MaterialImportModal'
+import { IMPORT_TEMPLATES } from '@/components/ui/materialImport'
 import MaterialEmptyState, { emptyMode } from '@/features/contentReview/MaterialEmptyState'
 import { usePendingRequests, withPending } from '@/features/contentReview/usePendingRequests'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -38,21 +39,7 @@ const saveStoredCourseTrash = (list) => {
  * Trang Quản Lý Khóa Học & Lộ Trình Học
  * Dùng dữ liệu trực tiếp từ Backend API
  */
-const COURSE_TYPES = ['STRUCTURED', 'SELF_PACED', 'EXAM_PREP', 'CONVERSATION']
 
-const COURSE_IMPORT_SAMPLE = [
-  {
-    titleVi: 'Giao tiếp nhà hàng',
-    titleEn: 'Restaurant English',
-    descriptionVi: 'Mẫu câu gọi món, đặt bàn và thanh toán.',
-    courseType: 'CONVERSATION',
-    cefrLevelMin: 'A2',
-    cefrLevelMax: 'B1',
-    totalLessons: 6,
-    estimatedHours: 4,
-    isPremium: false,
-  },
-]
 
 export default function CoursesPage() {
   const navigate = useNavigate()
@@ -378,19 +365,11 @@ export default function CoursesPage() {
         isDeleting={isDeleting}
         isPermanent={trashView}
       />
-      <JsonImportModal
+      <MaterialImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        title="Nhập khoá học từ JSON"
-        sample={COURSE_IMPORT_SAMPLE}
+        template={IMPORT_TEMPLATES.course}
         titleOf={(item) => item?.titleVi || item?.titleEn}
-        validate={(item) =>
-          !item?.titleVi?.trim?.() && !item?.titleEn?.trim?.()
-            ? 'Thiếu titleVi'
-            : item.courseType && !COURSE_TYPES.includes(item.courseType)
-              ? 'courseType không hợp lệ'
-              : null
-        }
         toPayload={(item) => ({
           courseType: 'STRUCTURED',
           cefrLevelMin: 'A1',

@@ -67,8 +67,8 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false)
   const [isCreateAssignmentOpen, setIsCreateAssignmentOpen] = useState(false)
   const [assignmentPreset, setAssignmentPreset] = useState(null)
-  // Chỉ giáo viên phụ trách lớp mới giao bài; quản trị viên chỉ xem/điều chỉnh thông tin lớp
-  const canAssign = isTeacherOwner && !isAdmin
+  // Người phụ trách lớp mới được giao bài (kể cả quản trị viên tự mở lớp); khớp kiểm tra ở teacher-service
+  const canAssign = isTeacherOwner
 
   const openCreateAssignment = (preset = null) => {
     setAssignmentPreset(preset)
@@ -165,7 +165,7 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
     return () => clearCustomHeader()
   }, [currentCls?.name, currentCls?.code, onBack, setCustomHeader, clearCustomHeader])
 
-  const attachedCourseCount = getClassCourseIds(currentCls?.id, currentCls?.courseId).length
+  const attachedCourseCount = getClassCourseIds(currentCls).length
 
   return (
     <div className="space-y-4">
@@ -182,7 +182,7 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="truncate text-lg font-bold text-slate-900 tracking-tight">{currentCls.name}</h2>
                 {isAdmin && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 border border-purple-200">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-brand-200/30 px-2.5 py-0.5 text-xs font-bold text-brand-600 border border-brand-200">
                     <Shield size={11} /> Chế độ Quản trị
                   </span>
                 )}
@@ -212,7 +212,7 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
             )}
 
             <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 shadow-2xs">
-              <span className="text-[11px] font-semibold text-slate-500">Mã vào lớp:</span>
+              <span className="text-xs font-semibold text-slate-500">Mã vào lớp:</span>
               <span className="font-mono text-xs font-bold text-slate-800 tracking-wider">
                 {currentCls.joinCode}
               </span>
@@ -254,7 +254,7 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
                 <Icon size={15} />
                 <span>{tab.label}</span>
                 {tab.key === 'courses' && (
-                  <span className="rounded-full bg-brand-100 font-semibold px-2 py-0.5 text-[10px] text-brand-700">
+                  <span className="rounded-full bg-brand-100 font-semibold px-2 py-0.5 text-xs text-brand-700">
                     {attachedCourseCount}
                   </span>
                 )}
@@ -263,13 +263,13 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
                     {!isAdmin && !canViewStudents && (
                       <Lock size={12} className="text-amber-500" title="Quyền xem bị khóa" />
                     )}
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                       {members.length}
                     </span>
                   </span>
                 )}
                 {tab.key === 'assignments' && (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                     {assignments.length}
                   </span>
                 )}
@@ -294,6 +294,7 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
           <ClassCoursesTab
             cls={currentCls}
             canEdit={canEditClass}
+            onClassUpdated={setCurrentCls}
             onCreateAssignmentWithCourse={
               canAssign ? (course, lesson) => openCreateAssignment({ courseId: course.id, lesson }) : undefined
             }

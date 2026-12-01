@@ -67,7 +67,7 @@ export default function StudentDetailView({ student, cls, onBack }) {
             {student.avgScore}
           </p>
           <span
-            className="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
+            className="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold"
             style={{ backgroundColor: scoreBg, color: scoreColor }}
           >
             {student.avgScore >= 8.5 ? 'Xuất sắc' : student.avgScore >= 7.0 ? 'Khá' : 'Trung bình'}

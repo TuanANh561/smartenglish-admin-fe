@@ -13,7 +13,8 @@ const SIZE_CLASSES = {
   full: 'max-w-full',
 }
 
-function Drawer({ open, onClose, title, children, className, size = 'default', allowFullscreen = true }) {
+/** `inline`: hiện nội dung ngay trong trang (không lớp phủ), dùng lại giao diện chi tiết ở nơi khác. */
+function Drawer({ open, onClose, title, children, className, size = 'default', allowFullscreen = true, inline = false }) {
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   useEffect(() => {
@@ -29,6 +30,15 @@ function Drawer({ open, onClose, title, children, className, size = 'default', a
   }, [open, onClose])
 
   if (!open) return null
+
+  if (inline) {
+    return (
+      <div className="flex flex-col">
+        {title && <h3 className="mb-4 border-b border-line pb-3 text-base font-semibold text-navy-700">{title}</h3>}
+        {children}
+      </div>
+    )
+  }
 
   const targetSizeClass = isFullscreen ? 'max-w-full' : (SIZE_CLASSES[size] || SIZE_CLASSES.default)
 
