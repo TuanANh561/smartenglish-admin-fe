@@ -1,63 +1,21 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
-import toast from "react-hot-toast";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import Drawer from "@/components/ui/Drawer";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
-import Modal from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
 import Tabs from "@/components/ui/Tabs";
-import Textarea from "@/components/ui/Textarea";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/store/authStore";
-import {
-  approveContentReview,
-  cancelContentReview,
-  fetchContentReviewDetail,
-  fetchContentReviews,
-  rejectContentReview,
-} from "./contentReviewApi";
+import { fetchContentReviews } from "./contentReviewApi";
 import ClassReviewsPanel from "./ClassReviewsPanel";
-import ReviewPreview from "./ReviewPreview";
-import { PENDING_COUNT_KEY } from "./usePendingReviewCount";
-import { PENDING_ROUTE } from "./usePendingRequests";
-
-const RESOURCE_LABEL = {
-  COURSE: "Khoá học",
-  LESSON: "Bài giảng",
-  GRAMMAR_LESSON: "Ngữ pháp",
-  READING_PASSAGE: "Bài đọc",
-  LISTENING_LESSON: "Bài nghe",
-  PRONUNCIATION_LESSON: "Phát âm",
-  WORD: "Từ vựng",
-  TOPIC: "Chủ đề",
-  EXAM: "Đề thi",
-  AI_CONTENT: "Nội dung AI",
-};
-
-const ACTION_META = {
-  CREATE: { label: "Thêm mới", tone: "info" },
-  UPDATE: { label: "Chỉnh sửa", tone: "warning" },
-  PUBLISH: { label: "Xuất bản / ẩn", tone: "warning" },
-  RESTORE: { label: "Khôi phục", tone: "info" },
-  IMPORT: { label: "Nhập hàng loạt", tone: "info" },
-  DELETE: { label: "Xoá", tone: "danger" },
-};
-
-const STATUS_META = {
-  PENDING: { label: "Chờ duyệt", tone: "warning" },
-  APPROVED: { label: "Đã duyệt", tone: "success" },
-  REJECTED: { label: "Từ chối", tone: "danger" },
-  SUPERSEDED: { label: "Đã thay bằng yêu cầu mới", tone: "neutral" },
-  CANCELLED: { label: "Đã huỷ", tone: "neutral" },
-};
+import { ACTION_META, RESOURCE_LABEL, STATUS_META, isResubmitted } from "./reviewLabels";
 
 const STATUS_TABS = [
   { value: "PENDING", label: "Chờ duyệt" },
@@ -74,7 +32,6 @@ const timeAgo = (value) =>
 function ContentReviewPage() {
   const role = String(useAuthStore((s) => s.user?.role) || "").toLowerCase();
   const isAdmin = role === "admin" || role === "super_admin";
-  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const type = searchParams.get("type") || "";
   const setType = (value) => {
@@ -87,70 +44,19 @@ function ContentReviewPage() {
   const [area, setArea] = useState("content");
   const [status, setStatus] = useState("PENDING");
   const [page, setPage] = useState(0);
-  const [openId, setOpenId] = useState(null);
   const navigate = useNavigate();
-  // Học liệu mới đang chờ: mở đúng trang chi tiết của loại học liệu đó (như sau khi được duyệt).
-  // Yêu cầu sửa / xoá / nhập hàng loạt: xem phần so sánh thay đổi trong ngăn bên phải.
-  const openRequest = (r) => {
-    if (r.status === "PENDING" && r.action === "CREATE") {
-      if (r.resourceType === "COURSE") return navigate(`/app/hoc-lieu/khoa-hoc/pending-${r.id}`);
-      if (PENDING_ROUTE[r.resourceType]) return navigate(`${PENDING_ROUTE[r.resourceType]}?pending=${r.id}`);
-    }
-    setOpenId(r.id);
-  };
-  const [rejecting, setRejecting] = useState(null);
-  const [reason, setReason] = useState("");
+  // Khoá học mới mở cây bài học thật; mọi yêu cầu khác mở trang chi tiết yêu cầu
+  const openRequest = (r) =>
+    r.status === "PENDING" && r.action === "CREATE" && r.resourceType === "COURSE"
+      ? navigate(`/app/hoc-lieu/khoa-hoc/pending-${r.id}`)
+      : navigate(`/app/duyet-noi-dung/${r.id}`);
 
   const listQuery = useQuery({
     queryKey: ["content-reviews", { status, type, page }],
     queryFn: () => fetchContentReviews({ status, type, page }),
   });
-  const detailQuery = useQuery({
-    queryKey: ["content-reviews", "detail", openId],
-    queryFn: () => fetchContentReviewDetail(openId),
-    enabled: Boolean(openId),
-  });
-
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["content-reviews"] });
-    queryClient.invalidateQueries({ queryKey: PENDING_COUNT_KEY });
-  };
-  const onError = (err) =>
-    toast.error(err?.message || "Không xử lý được yêu cầu");
-
-  const approve = useMutation({
-    mutationFn: (id) => approveContentReview(id),
-    onSuccess: () => {
-      toast.success("Đã duyệt và áp dụng thay đổi");
-      setOpenId(null);
-      refresh();
-    },
-    onError,
-  });
-  const reject = useMutation({
-    mutationFn: ({ id, text }) => rejectContentReview(id, text),
-    onSuccess: () => {
-      toast.success("Đã từ chối yêu cầu");
-      setRejecting(null);
-      setReason("");
-      setOpenId(null);
-      refresh();
-    },
-    onError,
-  });
-  const cancel = useMutation({
-    mutationFn: (id) => cancelContentReview(id),
-    onSuccess: () => {
-      toast.success("Đã huỷ yêu cầu");
-      setOpenId(null);
-      refresh();
-    },
-    onError,
-  });
-
   const items = listQuery.data?.items ?? [];
   const totalPages = listQuery.data?.totalPages ?? 0;
-  const detail = detailQuery.data;
 
   return (
     <div className="flex flex-col gap-5 p-6">
@@ -244,15 +150,15 @@ function ContentReviewPage() {
                       >
                         <td className="px-5 py-3">
                           <p className="font-medium text-ink">
-                            {r.title ||
-                              `${RESOURCE_LABEL[r.resourceType] ?? r.resourceType} #${r.resourceId ?? "mới"}`}
+                            {r.title || "Chưa có tiêu đề"}
                           </p>
                           <p className="text-xs text-ink-muted">
                             {RESOURCE_LABEL[r.resourceType] ?? r.resourceType}
-                            {r.resourceId ? ` #${r.resourceId}` : ""}
-                            {r.revision > 1
-                              ? ` · đã sửa ${r.revision} lần`
-                              : ""}
+                            {isResubmitted(r)
+                              ? ` · gửi lại lần ${r.revision}`
+                              : r.revision > 1
+                                ? ` · đã sửa ${r.revision} lần`
+                                : ""}
                           </p>
                         </td>
                         <td className="px-3 py-3">
@@ -260,7 +166,7 @@ function ContentReviewPage() {
                         </td>
                         {isAdmin && (
                           <td className="px-3 py-3 text-ink">
-                            {r.requestedByEmail || `#${r.requestedBy}`}
+                            {r.requestedByEmail || "—"}
                           </td>
                         )}
                         <td className="px-3 py-3 text-ink-muted">
@@ -277,7 +183,9 @@ function ContentReviewPage() {
                           >
                             {isAdmin && r.status === "PENDING"
                               ? "Xem và duyệt"
-                              : "Xem"}
+                              : !isAdmin && r.status === "REJECTED"
+                                ? "Xem và sửa"
+                                : "Xem"}
                           </Button>
                         </td>
                       </tr>
@@ -314,120 +222,6 @@ function ContentReviewPage() {
         </>
       )}
 
-      <Drawer
-        open={Boolean(openId)}
-        onClose={() => setOpenId(null)}
-        title="Chi tiết yêu cầu"
-        size="xl"
-      >
-        {detailQuery.isLoading ? (
-          <SkeletonText lines={8} />
-        ) : detailQuery.isError ? (
-          <ErrorState error={detailQuery.error} onRetry={detailQuery.refetch} />
-        ) : detail ? (
-          <div className="flex flex-col gap-4">
-            <div className="rounded-xl border border-line bg-canvas p-4">
-              <p className="text-xs uppercase tracking-wide text-ink-muted">
-                {RESOURCE_LABEL[detail.resourceType] ?? detail.resourceType}
-                {detail.resourceId ? ` #${detail.resourceId}` : ""}
-              </p>
-              <h3 className="mt-1 text-lg font-semibold text-navy-700">
-                {detail.title || "Chưa có tiêu đề"}
-              </h3>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge tone={(ACTION_META[detail.action] ?? {}).tone ?? "neutral"}>
-                  {(ACTION_META[detail.action] ?? {}).label ?? detail.action}
-                </Badge>
-                <Badge tone={(STATUS_META[detail.status] ?? {}).tone ?? "neutral"}>
-                  {(STATUS_META[detail.status] ?? {}).label ?? detail.status}
-                </Badge>
-              </div>
-              <div className="mt-3 grid gap-1 text-sm text-ink sm:grid-cols-2">
-                <p>
-                  <span className="text-ink-muted">Giáo viên: </span>
-                  {detail.requestedByEmail || `#${detail.requestedBy}`}
-                </p>
-                <p>
-                  <span className="text-ink-muted">Gửi: </span>
-                  {timeAgo(detail.createdAt)}
-                  {detail.revision > 1
-                    ? ` · sửa lần ${detail.revision} ${timeAgo(detail.updatedAt)}`
-                    : ""}
-                </p>
-              </div>
-              {detail.reviewNote && (
-                <p className="mt-2 text-sm">
-                  <span className="text-ink-muted">Ghi chú duyệt: </span>
-                  {detail.reviewNote}
-                </p>
-              )}
-            </div>
-
-            <ReviewPreview detail={detail} />
-
-            {detail.status === "PENDING" && (
-              <div className="flex justify-end gap-2 border-t border-line pt-4">
-                {isAdmin ? (
-                  <>
-                    <Button
-                      variant="danger"
-                      onClick={() => setRejecting(detail.id)}
-                      disabled={approve.isPending}
-                    >
-                      Từ chối
-                    </Button>
-                    <Button
-                      onClick={() => approve.mutate(detail.id)}
-                      loading={approve.isPending}
-                    >
-                      Duyệt và áp dụng
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    onClick={() => cancel.mutate(detail.id)}
-                    loading={cancel.isPending}
-                  >
-                    Huỷ yêu cầu
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        ) : null}
-      </Drawer>
-
-      <Modal
-        open={Boolean(rejecting)}
-        onClose={() => setRejecting(null)}
-        title="Từ chối yêu cầu"
-      >
-        <div className="flex flex-col gap-4">
-          <Textarea
-            label="Lý do từ chối"
-            rows={4}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Giáo viên sẽ thấy lý do này để chỉnh sửa và gửi lại"
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRejecting(null)}>
-              Đóng
-            </Button>
-            <Button
-              variant="danger"
-              disabled={!reason.trim()}
-              loading={reject.isPending}
-              onClick={() =>
-                reject.mutate({ id: rejecting, text: reason.trim() })
-              }
-            >
-              Từ chối
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

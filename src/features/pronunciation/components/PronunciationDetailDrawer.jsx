@@ -20,6 +20,7 @@ export default function PronunciationDetailDrawer({
   onPlayAudio,
   onEdit,
   footer,
+  inline = false,
 }) {
   useEffect(() => {
     return () => {
@@ -40,6 +41,7 @@ export default function PronunciationDetailDrawer({
       onClose={handleClose}
       title={activeLesson?.title}
       className="max-w-lg"
+      inline={inline}
     >
       <div className="space-y-5 text-sm">
         {/* Badges */}
@@ -56,6 +58,13 @@ export default function PronunciationDetailDrawer({
           </Badge>
         </div>
 
+
+        {activeLesson.description && (
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Mô tả</h4>
+            <p className="mt-1 text-sm leading-relaxed text-navy-800">{activeLesson.description}</p>
+          </div>
+        )}
 
         {/* Khẩu hình miệng */}
         {activeLesson.mouthShapeGuide && (

@@ -22,7 +22,8 @@ import Button from '@/components/ui/Button'
 import Select from '@/components/ui/Select'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import Pagination from '@/components/ui/Pagination'
-import DataImportWizardModal from '@/components/ui/DataImportWizardModal'
+import MaterialImportModal from '@/components/ui/MaterialImportModal'
+import { IMPORT_TEMPLATES } from '@/components/ui/materialImport'
 import { useAuthStore } from '@/store/authStore'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import GrammarTableRow from './components/GrammarTableRow'
@@ -73,7 +74,7 @@ function GrammarPage() {
 
   // Drawer / Modal states
   const [activeLesson, setActiveLesson] = useState(null)
-  const [isPdfImportOpen, setIsPdfImportOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [permanentDeleteTarget, setPermanentDeleteTarget] = useState(null)
@@ -328,7 +329,7 @@ function GrammarPage() {
 
             {activeTab !== 'trash' && (
               <>
-                <Button size="sm" variant="secondary" icon={Upload} onClick={() => setIsPdfImportOpen(true)}>
+                <Button size="sm" variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>
                   Import
                 </Button>
 
@@ -499,39 +500,31 @@ function GrammarPage() {
         onCancel={() => setPermanentDeleteTarget(null)}
       />
 
-      {/* ─── Modal Import PDF AI ────────────────────────────────────────── */}
-      <DataImportWizardModal
-        open={isPdfImportOpen}
-        onClose={() => setIsPdfImportOpen(false)}
-        defaultType="grammar"
-        onImportSuccess={async (newItems) => {
-          try {
-            let count = 0
-            for (const item of newItems) {
-              await createGrammarLesson({
-                title: item.title,
-                topic: item.topic || 'Advanced Grammar',
-                cefrLevel: item.level || 'B2',
-                status: item.status || 'published',
-                exerciseCount: item.exerciseCount || 10,
-                description: item.description || '',
-                formula: item.formula || '',
-                keyRules: item.keyRules || [],
-                examples: item.examples || [],
-                sampleExercises: item.sampleExercises || [],
-                authorName: user?.displayName || 'Admin AI Parser',
-                authorEmail: user?.email || 'admin@smartenglish.vn',
-              })
-              count++
-            }
-            toast.success(`Đã thêm thành công ${count} bài học ngữ pháp bóc tách từ PDF!`)
-            loadData()
-          } catch (err) {
-            console.error('Lỗi lưu bài học bóc tách:', err)
-            toast.error('Có lỗi xảy ra khi lưu bài học nhập khẩu')
-          }
-        }}
+      <MaterialImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        template={IMPORT_TEMPLATES.grammar}
+        titleOf={(item) => item?.title}
+        toPayload={(item) => ({
+          ...item,
+          cefrLevel: item.cefrLevel || 'B1',
+          topic: item.topic || 'Tenses',
+          status: 'draft',
+          sampleExercises: (item.questions || []).map((q) => ({
+            question: q.question,
+            options: q.options,
+            correctIndex: q.correctIndex,
+            answer: q.options[q.correctIndex] || '',
+            explanation: q.explanation || '',
+            type: 'multiple-choice',
+          })),
+          authorName: user?.displayName || user?.fullName,
+          authorEmail: user?.email,
+        })}
+        create={createGrammarLesson}
+        onDone={loadData}
       />
+
     </div>
   )
 }

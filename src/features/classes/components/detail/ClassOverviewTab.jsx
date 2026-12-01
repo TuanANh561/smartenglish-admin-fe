@@ -37,12 +37,12 @@ export default function ClassOverviewTab({
       try {
         const all = await fetchCoursesApi()
         if (isMounted) {
-          const hydrated = getHydratedCoursesForClass(cls?.id, cls, all)
+          const hydrated = getHydratedCoursesForClass(cls, all)
           setCourses(hydrated)
         }
       } catch (err) {
         if (isMounted) {
-          const fallback = getHydratedCoursesForClass(cls?.id, cls, [])
+          const fallback = getHydratedCoursesForClass(cls, [])
           setCourses(fallback)
         }
       }
@@ -51,7 +51,7 @@ export default function ClassOverviewTab({
     return () => {
       isMounted = false
     }
-  }, [cls?.id, cls?.courseId])
+  }, [cls?.id, cls?.courseId, cls?.courseIds])
 
   const formatDate = (d) => {
     if (!d) return 'Chưa thiết lập'
@@ -121,7 +121,7 @@ export default function ClassOverviewTab({
             <button
               type="button"
               onClick={onCopyCode}
-              className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               {copied ? (
                 <>
@@ -173,7 +173,7 @@ export default function ClassOverviewTab({
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-700">Lớp học tự do (Chưa gán khóa học giáo trình)</p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-400">
                   Gắn khóa học giúp học viên học theo lộ trình bài bản và giáo viên dễ dàng giao bài tập.
                 </p>
               </div>
@@ -211,14 +211,14 @@ export default function ClassOverviewTab({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                         <span
-                          className="px-1.5 py-0.2 rounded text-[10px] font-bold"
+                          className="px-1.5 py-0.2 rounded text-xs font-bold"
                           style={{ backgroundColor: cLevelStyle.bg, color: cLevelStyle.text }}
                         >
                           {cLevelKey}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-mono">#{c.id}</span>
+                        <span className="text-xs text-slate-500 font-mono">#{c.id}</span>
                         {c.authorName && (
-                          <span className="text-[10px] text-slate-500 font-medium">
+                          <span className="text-xs text-slate-500 font-medium">
                             &bull; GV: {c.authorName}
                           </span>
                         )}
@@ -229,7 +229,7 @@ export default function ClassOverviewTab({
                       >
                         {c.title || c.titleVi}
                       </h5>
-                      <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-500">
+                      <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
                         <span className="flex items-center gap-1">
                           <Layers size={11} className="text-slate-400" />
                           <span>{c.lessonCount || 2} bài học</span>

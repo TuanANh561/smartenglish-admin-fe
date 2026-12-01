@@ -179,7 +179,7 @@ export default function ClassGradebookTab({ cls, members = [], assignments = [] 
             <FileSpreadsheet size={14} className="text-emerald-600" />
             <span>Xuất Excel</span>
             {!canExport && (
-              <span className="rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 border border-amber-200 flex items-center gap-0.5">
+              <span className="rounded-full bg-amber-100 text-amber-800 text-xs font-bold px-1.5 py-0.5 border border-amber-200 flex items-center gap-0.5">
                 <Lock size={10} /> PRO
               </span>
             )}
@@ -193,7 +193,7 @@ export default function ClassGradebookTab({ cls, members = [], assignments = [] 
 
       {/* Paywall Modal for Export Feature */}
       {showPaywallModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-100">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 mb-4">
               <Crown size={24} />
@@ -216,7 +216,7 @@ export default function ClassGradebookTab({ cls, members = [], assignments = [] 
                   setShowPaywallModal(false)
                   navigate('/app/goi-dich-vu')
                 }}
-                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 rounded-xl bg-navy-700 hover:bg-navy-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
               >
                 <Sparkles size={14} />
                 <span>Nâng cấp ngay</span>

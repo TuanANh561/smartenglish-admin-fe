@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { GraduationCap } from 'lucide-react'
+import { BookOpen, CalendarDays, GraduationCap, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
@@ -12,6 +12,9 @@ import Textarea from '@/components/ui/Textarea'
 import { SkeletonText } from '@/components/ui/Skeleton'
 import { approveClassReview, fetchClassReviews, rejectClassReview } from './contentReviewApi'
 import { PENDING_COUNT_KEY } from './usePendingReviewCount'
+import { fetchCoursesApi } from '@/features/courses/courseApi'
+import { getHydratedCoursesForClass } from '@/features/classes/utils/classCourseHelper'
+import { formatDate } from '@/lib/utils'
 
 const FIELD_LABEL = {
   name: 'Tên lớp',
@@ -31,23 +34,71 @@ const kindOf = (c) =>
       ? { label: 'Xoá lớp', tone: 'danger' }
       : { label: 'Sửa lớp', tone: 'warning' }
 
-/** Thay đổi của lớp: giá trị hiện tại và giá trị giáo viên muốn đổi. */
+const show = (key, v) => {
+  if (v === null || v === undefined || v === '') return 'Chưa có'
+  if (key === 'startDate' || key === 'endDate') return formatDate(v)
+  if (key === 'status') return STATUS_LABEL[v] ?? v
+  return String(v)
+}
+
+const STATUS_LABEL = { ACTIVE: 'Đang mở', CLOSED: 'Đã đóng', ARCHIVED: 'Lưu trữ', DRAFT: 'Nháp' }
+
+/** Thay đổi giáo viên đề nghị: mỗi dòng là một thông tin, bản hiện tại gạch ngang, bản mới đậm. */
 function ChangeList({ current, changes }) {
   const rows = Object.entries(changes || {}).filter(
     ([key, value]) => FIELD_LABEL[key] && value !== null && value !== undefined && String(value) !== String(current[key] ?? ''),
   )
-  if (rows.length === 0) return <p className="text-sm text-ink-muted">Không có trường nào khác với hiện tại.</p>
+  if (rows.length === 0) return <p className="text-sm text-ink-muted">Không có thông tin nào khác bản hiện tại.</p>
   return (
-    <ul className="flex flex-col gap-1 text-sm">
+    <div className="overflow-hidden rounded-lg border border-line">
       {rows.map(([key, value]) => (
-        <li key={key}>
-          <span className="text-ink-muted">{FIELD_LABEL[key]}: </span>
-          <span className="text-ink line-through decoration-ink-muted/60">{String(current[key] ?? 'trống')}</span>
-          <span className="text-ink-muted"> → </span>
-          <span className="font-medium text-navy-700">{String(value)}</span>
-        </li>
+        <div key={key} className="grid gap-1 border-b border-line px-3 py-2 text-sm last:border-0 sm:grid-cols-[140px_1fr]">
+          <span className="text-ink-muted">{FIELD_LABEL[key]}</span>
+          <span>
+            <span className="text-ink-muted line-through">{show(key, current[key])}</span>
+            <span className="mx-2 text-ink-muted">→</span>
+            <span className="font-medium text-navy-700">{show(key, value)}</span>
+          </span>
+        </div>
       ))}
-    </ul>
+    </div>
+  )
+}
+
+/** Thông tin chính của lớp để quản trị viên quyết định duyệt. */
+function ClassSummary({ c, courses }) {
+  const linked = getHydratedCoursesForClass(c, courses)
+  const dates = [c.startDate, c.endDate].filter(Boolean).map((d) => formatDate(d)).join(' – ')
+  return (
+    <div className="flex flex-col gap-2 text-sm text-ink">
+      {c.description && <p className="whitespace-pre-wrap">{c.description}</p>}
+      <div className="flex flex-wrap gap-x-5 gap-y-1 text-ink-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <Users size={14} strokeWidth={1.75} />
+          {c.maxStudents ? `Tối đa ${c.maxStudents} học viên` : `${c.studentCount ?? 0} học viên`}
+        </span>
+        {c.cefrTarget && (
+          <span className="inline-flex items-center gap-1.5">
+            <GraduationCap size={14} strokeWidth={1.75} />
+            Mục tiêu {c.cefrTarget}
+          </span>
+        )}
+        {dates && (
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays size={14} strokeWidth={1.75} />
+            {dates}
+          </span>
+        )}
+      </div>
+      {linked.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <BookOpen size={14} strokeWidth={1.75} className="text-ink-muted" />
+          {linked.map((course) => (
+            <Badge key={course.id}>{course.title || course.titleVi}</Badge>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -56,6 +107,8 @@ function ClassReviewsPanel() {
   const [rejecting, setRejecting] = useState(null)
   const [reason, setReason] = useState('')
   const query = useQuery({ queryKey: ['class-reviews'], queryFn: fetchClassReviews })
+  const coursesQuery = useQuery({ queryKey: ['class-reviews', 'courses'], queryFn: () => fetchCoursesApi(), staleTime: 60000 })
+  const courses = Array.isArray(coursesQuery.data) ? coursesQuery.data : []
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['class-reviews'] })
@@ -99,17 +152,21 @@ function ClassReviewsPanel() {
               const kind = kindOf(c)
               return (
                 <li key={c.id} className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-start md:justify-between">
-                  <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium text-ink">{c.name}</p>
                       <Badge tone={kind.tone}>{kind.label}</Badge>
                     </div>
-                    <p className="text-xs text-ink-muted">
-                      Giáo viên: {c.teacherName || `#${c.teacherId}`} · Mã lớp {c.joinCode} · {c.studentCount} học viên
-                    </p>
-                    {c.pendingAction === 'UPDATE' && <ChangeList current={c} changes={c.requestedChanges} />}
-                    {c.status === 'PENDING_APPROVAL' && c.description && (
-                      <p className="text-sm text-ink">{c.description}</p>
+                    <p className="text-xs text-ink-muted">Giáo viên {c.teacherName || 'chưa rõ tên'}</p>
+                    {c.pendingAction === 'UPDATE' && c.status !== 'PENDING_APPROVAL' ? (
+                      <ChangeList current={c} changes={c.requestedChanges} />
+                    ) : (
+                      <ClassSummary c={c} courses={courses} />
+                    )}
+                    {c.pendingAction === 'DELETE' && (
+                      <p className="rounded-lg bg-[#FEE2E2] px-3 py-2 text-sm text-[#B91C1C]">
+                        Lớp đang có {c.studentCount ?? 0} học viên. Sau khi duyệt, lớp sẽ bị xoá.
+                      </p>
                     )}
                   </div>
                   <div className="flex shrink-0 gap-2">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   ClipboardList,
@@ -13,10 +13,10 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Select from '@/components/ui/Select'
-import { api, http } from '@/lib/api'
+import { http } from '@/lib/api'
 import { getClassCourseIds } from '../../classCourseHelper'
 import { useAuthStore } from '@/store/authStore'
-import { fetchOwnedContent } from '@/features/contentReview/contentReviewApi'
+import MaterialPicker, { materialLabel, useCourseLessons } from './MaterialPicker'
 
 const ASSIGNMENT_TYPES = [
   { value: 'HOMEWORK', label: 'Bài tập về nhà (Homework)' },
@@ -42,114 +42,10 @@ const EMPTY_FORM = {
   allowRetake: false,
 }
 
-const extractList = (res) => {
-  if (res.status !== 'fulfilled' || !res.value) return []
-  const v = res.value
-  if (Array.isArray(v)) return v
-  if (Array.isArray(v?.content)) return v.content
-  if (Array.isArray(v?.items)) return v.items
-  if (Array.isArray(v?.data)) return v.data
-  if (Array.isArray(v?.data?.content)) return v.data.content
-  if (Array.isArray(v?.data?.items)) return v.data.items
-  return []
-}
-
-const unwrapOne = (v) => (v && typeof v === 'object' && v.data && !v.id ? v.data : v)
-const isPublished = (item) => !item?.status || String(item.status).toLowerCase() === 'published'
-const isDeleted = (item) => Boolean(item?.deletedAt || item?.isDeleted || item?.deleted)
-const MAX_OWNED_PER_TYPE = 50
-
-/**
- * Học liệu do chính giáo viên tạo và đã được quản trị viên duyệt:
- * đề thi, bài đọc, bài nghe của giáo viên (chỉ có trong bảng chính sau khi yêu cầu tạo được duyệt, đã xuất bản)
- * và học liệu AI giáo viên tạo đã được duyệt (khi duyệt, câu hỏi AI được chuyển thành đề thi cùng tên).
- */
-async function fetchTeacherMaterials(user) {
-  const owned = (await fetchOwnedContent().catch(() => null)) || {}
-  const ids = (type) => (Array.isArray(owned[type]) ? owned[type] : []).slice(0, MAX_OWNED_PER_TYPE)
-
-  const loadEach = async (type, path, build) => {
-    const results = await Promise.allSettled(ids(type).map((id) => api.get(`${path}/${id}`)))
-    return results
-      .filter((r) => r.status === 'fulfilled' && r.value)
-      .map((r) => unwrapOne(r.value))
-      .filter((item) => item?.id != null && !isDeleted(item) && isPublished(item))
-      .map(build)
-  }
-
-  const [exams, readings, listenings, aiExams] = await Promise.all([
-    loadEach('EXAM', '/admin/exams', (ex) => ({
-      key: `EXAM_${ex.id}`,
-      id: ex.id,
-      title: ex.title || `Đề thi #${ex.id}`,
-      category: 'Đề thi của tôi',
-      suggestedType: 'QUIZ',
-    })),
-    loadEach('READING_PASSAGE', '/admin/reading-passages', (r) => ({
-      key: `READING_${r.id}`,
-      id: r.id,
-      title: r.title || r.titleVi || r.titleEn || `Bài đọc #${r.id}`,
-      category: 'Bài đọc của tôi',
-      suggestedType: 'READING',
-    })),
-    loadEach('LISTENING_LESSON', '/admin/listening-lessons', (ls) => ({
-      key: `LISTENING_${ls.id}`,
-      id: ls.id,
-      title: ls.title || ls.titleVi || `Bài nghe #${ls.id}`,
-      category: 'Bài nghe của tôi',
-      suggestedType: 'LISTENING',
-    })),
-    fetchTeacherAiExams(user, new Set(ids('AI_CONTENT').map(String))),
-  ])
-  return [...exams, ...aiExams, ...readings, ...listenings]
-}
-
-/** Học liệu AI của giáo viên đã duyệt và có câu hỏi → đề thi cùng tên trong ngân hàng đề. */
-async function fetchTeacherAiExams(user, ownedAiIds) {
-  if (!user) return []
-  const res = await Promise.allSettled([
-    api.get('/admin/ai/contents', { params: { page: 1, size: 100, status: 'APPROVED' } }),
-  ])
-  const me = [user.id, user.email, user.username, user.displayName]
-    .filter((v) => v != null && v !== '')
-    .map((v) => String(v).trim().toLowerCase())
-  const mine = extractList(res[0]).filter(
-    (c) =>
-      String(c.status || '').toUpperCase() === 'APPROVED' &&
-      !isDeleted(c) &&
-      Array.isArray(c.questions) &&
-      c.questions.length > 0 &&
-      (ownedAiIds.has(String(c.id)) || me.includes(String(c.createdBy ?? '').trim().toLowerCase())),
-  )
-  const found = await Promise.allSettled(
-    mine.slice(0, MAX_OWNED_PER_TYPE).map((c) =>
-      api.get('/admin/exams', { params: { search: c.title, page: 1, size: 5 } }).then((list) => ({ c, list })),
-    ),
-  )
-  const items = []
-  found.forEach((r) => {
-    if (r.status !== 'fulfilled') return
-    const { c, list } = r.value
-    const exam = extractList({ status: 'fulfilled', value: list }).find(
-      (ex) => String(ex.title || '').trim() === String(c.title || '').trim() && !isDeleted(ex) && isPublished(ex),
-    )
-    if (!exam) return
-    items.push({
-      key: `EXAM_${exam.id}`,
-      id: exam.id,
-      title: exam.title,
-      category: 'Học liệu AI của tôi',
-      suggestedType: 'QUIZ',
-    })
-  })
-  return items
-}
-
 export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAssignment, preset }) {
   const [formData, setFormData] = useState(EMPTY_FORM)
   const [sourceMode, setSourceMode] = useState('system') // 'system' | 'upload'
-  const [systemMaterials, setSystemMaterials] = useState([])
-  const [loadingMaterials, setLoadingMaterials] = useState(false)
+  const [selectedMaterial, setSelectedMaterial] = useState(null)
   const [uploadingFile, setUploadingFile] = useState(false)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
@@ -157,129 +53,40 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
   const user = useAuthStore((s) => s.user)
   const isTeacher = String(user?.role || '').toLowerCase() === 'teacher'
 
+  // Mở từ tab Khóa học → chỉ bài học của đúng khóa đó; còn lại bài học của mọi khóa gắn với lớp
+  const lessonCourseIds = useMemo(
+    () => (preset?.courseId ? [preset.courseId] : getClassCourseIds(cls)),
+    [preset?.courseId, cls],
+  )
+  const lessonsQuery = useCourseLessons(lessonCourseIds, isOpen)
+
+  // Chọn sẵn bài học được bấm (hoặc bài đầu tiên của khóa) để không phải chọn lại
   useEffect(() => {
-    if (!isOpen) return
-    let active = true
-
-    const fetchMaterials = async () => {
-      setLoadingMaterials(true)
-      try {
-        const courseIds = getClassCourseIds(cls?.id, cls?.courseId)
-        // Mở từ tab Khóa học → chỉ lấy bài học của đúng khóa đó
-        const primaryCourseId = preset?.courseId || courseIds[0] || cls?.courseId || 1
-
-        const [lessonsRes, examsRes, readingsRes, listeningsRes, mineRes] = await Promise.allSettled([
-          api.get('/admin/lessons', { params: { courseId: primaryCourseId } }),
-          api.get('/admin/exams', { params: { page: 0, size: 30 } }),
-          api.get('/admin/reading-passages', { params: { page: 0, size: 30 } }),
-          api.get('/admin/listening-lessons', { params: { page: 0, size: 30 } }),
-          isTeacher ? fetchTeacherMaterials(user) : Promise.resolve([]),
-        ])
-
-        if (!active) return
-
-        const items = []
-
-        extractList(lessonsRes).forEach((l) => {
-          items.push({
-            key: `LESSON_${l.id}`,
-            id: l.id,
-            title: l.titleVi || l.title || l.name || `Bài học #${l.id}`,
-            category: 'Bài giảng khóa học',
-            // Bài giảng khóa học luôn là HOMEWORK (mobile mở /lesson/:id).
-            // READING/LISTENING dành riêng cho bài đọc/bài nghe độc lập, tránh mobile mở nhầm màn hình.
-            suggestedType: 'HOMEWORK',
-          })
-        })
-
-        extractList(examsRes).forEach((ex) => {
-          items.push({
-            key: `EXAM_${ex.id}`,
-            id: ex.id,
-            title: ex.title || ex.name || `Đề thi #${ex.id}`,
-            category: 'Đề thi & Kiểm tra',
-            suggestedType: 'QUIZ',
-          })
-        })
-
-        extractList(readingsRes).forEach((r) => {
-          items.push({
-            key: `READING_${r.id}`,
-            id: r.id,
-            title: r.title || r.titleVi || `Bài đọc #${r.id}`,
-            category: 'Bài đọc hiểu',
-            suggestedType: 'READING',
-          })
-        })
-
-        extractList(listeningsRes).forEach((ls) => {
-          items.push({
-            key: `LISTENING_${ls.id}`,
-            id: ls.id,
-            title: ls.title || ls.titleVi || `Bài nghe #${ls.id}`,
-            category: 'Bài luyện nghe',
-            suggestedType: 'LISTENING',
-          })
-        })
-
-        // Học liệu của giáo viên lên đầu; bản trùng trong kho hệ thống thì bỏ
-        const mine = mineRes.status === 'fulfilled' ? mineRes.value : []
-        const mineKeys = new Set(mine.map((m) => m.key))
-        const uniqueMine = mine.filter((m, i) => mine.findIndex((x) => x.key === m.key) === i)
-        setSystemMaterials([...uniqueMine, ...items.filter((m) => !mineKeys.has(m.key))])
-
-        // Chọn sẵn bài học được bấm (hoặc bài đầu tiên của khóa) để giáo viên không phải chọn lại
-        if (preset?.courseId) {
-          const wanted = preset.lesson
-            ? items.find((m) => m.key === `LESSON_${preset.lesson.id}`)
-            : items.find((m) => m.key.startsWith('LESSON_'))
-          if (wanted) {
-            setFormData((prev) => ({
-              ...prev,
-              referenceId: wanted.id,
-              referenceTitle: `[${wanted.category}] ${wanted.title}`,
-              title: prev.title.trim() ? prev.title : wanted.title,
-              assignmentType: wanted.suggestedType,
-            }))
-          }
-        }
-      } catch (err) {
-        console.warn('Không thể tải danh sách học liệu hệ thống:', err)
-      } finally {
-        if (active) setLoadingMaterials(false)
-      }
-    }
-
-    fetchMaterials()
-    return () => {
-      active = false
-    }
-  }, [isOpen, cls?.id, cls?.courseId, preset, isTeacher, user])
+    if (!isOpen || !preset?.courseId || !lessonsQuery.data) return
+    const lessons = lessonsQuery.data
+    const wanted = preset.lesson ? lessons.find((m) => m.key === `LESSON_${preset.lesson.id}`) : lessons[0]
+    if (wanted) applyMaterial(wanted)
+  }, [isOpen, preset, lessonsQuery.data])
 
   if (!isOpen) return null
 
   // Đóng modal thì reset form, lần mở sau không dính dữ liệu bài vừa giao
   const handleClose = () => {
     setFormData(EMPTY_FORM)
+    setSelectedMaterial(null)
     setErrors({})
     setSourceMode('system')
     onClose()
   }
 
-  const handleSelectMaterial = (materialKey) => {
-    if (!materialKey) {
-      setFormData((prev) => ({ ...prev, referenceId: '', referenceTitle: '' }))
-      return
-    }
-    const found = systemMaterials.find((m) => m.key === materialKey)
-    if (!found) return
-
+  function applyMaterial(m) {
+    setSelectedMaterial(m)
     setFormData((prev) => ({
       ...prev,
-      referenceId: found.id,
-      referenceTitle: `[${found.category}] ${found.title}`,
-      title: prev.title.trim() ? prev.title : found.title,
-      assignmentType: found.suggestedType || prev.assignmentType,
+      referenceId: m.id,
+      referenceTitle: materialLabel(m),
+      title: prev.title.trim() ? prev.title : m.title,
+      assignmentType: m.suggestedType || prev.assignmentType,
     }))
   }
 
@@ -361,23 +168,10 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
     }
   }
 
-  const materialOptions = [
-    { value: '', label: loadingMaterials ? 'Đang tải kho học liệu...' : '-- Chọn bài từ kho học liệu --' },
-    ...systemMaterials.map((m) => ({
-      value: m.key,
-      label: `[${m.category}] ${m.title}`,
-    })),
-  ]
-
-  const selectedMaterialKey =
-    systemMaterials.find(
-      (m) =>
-        String(m.id) === String(formData.referenceId) &&
-        formData.referenceTitle === `[${m.category}] ${m.title}`,
-    )?.key || ''
+  const selectedMaterialKey = formData.referenceId ? selectedMaterial?.key : ''
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
       <div className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 my-auto">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2 text-slate-800">
@@ -419,7 +213,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                 <button
                   type="button"
                   onClick={() => setSourceMode('system')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     sourceMode === 'system'
                       ? 'bg-navy-800 text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -431,7 +225,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                 <button
                   type="button"
                   onClick={() => setSourceMode('upload')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     sourceMode === 'upload'
                       ? 'bg-navy-800 text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -445,11 +239,12 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
 
             {sourceMode === 'system' ? (
               <div className="space-y-2">
-                <Select
-                  value={selectedMaterialKey}
-                  onChange={(e) => handleSelectMaterial(e.target.value)}
-                  size="sm"
-                  options={materialOptions}
+                <MaterialPicker
+                  isTeacher={isTeacher}
+                  selectedKey={selectedMaterialKey}
+                  onSelect={applyMaterial}
+                  lessons={lessonsQuery.data}
+                  lessonsLoading={lessonsQuery.isFetching}
                 />
                 {formData.referenceTitle && (
                   <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-200 bg-brand-50/60 px-3 py-1.5 text-xs text-brand-800">
@@ -496,7 +291,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                         <span className="font-semibold text-slate-700">
                           Bấm để chọn file học liệu từ máy tính
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                           Hỗ trợ PDF, Word (.docx), Audio (.mp3), Hình ảnh (Xem trực tiếp trên Web & Mobile)
                         </span>
                       </>
@@ -514,7 +309,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                           href={formData.attachmentUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-brand-600 hover:underline"
+                          className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline"
                         >
                           <span>Mở xem thử file</span>
                           <ExternalLink size={10} />
@@ -526,7 +321,7 @@ export default function CreateAssignmentModal({ isOpen, onClose, cls, onCreateAs
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-white transition-colors cursor-pointer"
+                        className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-white transition-colors cursor-pointer"
                       >
                         Đổi file
                       </button>

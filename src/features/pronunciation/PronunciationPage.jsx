@@ -1,4 +1,5 @@
-import JsonImportModal from '@/components/ui/JsonImportModal'
+import MaterialImportModal from '@/components/ui/MaterialImportModal'
+import { IMPORT_TEMPLATES } from '@/components/ui/materialImport'
 import MaterialEmptyState, { emptyMode } from '@/features/contentReview/MaterialEmptyState'
 import PendingDecisionBar from '@/features/contentReview/PendingDecisionBar'
 import { useOpenPendingFromQuery, usePendingRequests, withPending } from '@/features/contentReview/usePendingRequests'
@@ -84,19 +85,6 @@ const CATEGORY_FILTER_OPTIONS = [
   { value: 'Luyện thi', label: 'Luyện thi (IELTS / TOEIC)' },
 ]
 
-const PRONUNCIATION_IMPORT_SAMPLE = [
-  {
-    title: 'Long vowel /iː/',
-    ipaSymbol: '/iː/',
-    category: 'Vowels',
-    cefrLevel: 'A2',
-    description: 'Nguyên âm dài, kéo dài hơn /ɪ/.',
-    mouthShapeGuide: 'Môi kéo sang hai bên như khi cười, lưỡi nâng cao.',
-    sampleWords: [{ word: 'sheep', ipa: '/ʃiːp/', meaning: 'con cừu' }],
-    sampleSentences: [{ text: 'Please keep the sheep clean.', ipa: '' }],
-    status: 'draft',
-  },
-]
 
 export default function PronunciationPage() {
   const navigate = useNavigate()
@@ -1114,15 +1102,11 @@ export default function PronunciationPage() {
         onConfirm={handleConfirmPermanentDeleteIpa}
         onClose={() => setPermanentDeleteTarget(null)}
       />
-      <JsonImportModal
+      <MaterialImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        title="Nhập bài phát âm từ JSON"
-        sample={PRONUNCIATION_IMPORT_SAMPLE}
+        template={IMPORT_TEMPLATES.pronunciation}
         titleOf={(item) => item?.title}
-        validate={(item) =>
-          !item?.title?.trim?.() ? 'Thiếu title' : !item?.ipaSymbol ? 'Thiếu ipaSymbol' : null
-        }
         toPayload={(item) => ({
           category: 'Vowels',
           cefrLevel: 'B1',

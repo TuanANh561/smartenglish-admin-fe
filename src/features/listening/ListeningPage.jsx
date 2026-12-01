@@ -1,4 +1,5 @@
-import JsonImportModal from '@/components/ui/JsonImportModal'
+import MaterialImportModal from '@/components/ui/MaterialImportModal'
+import { IMPORT_TEMPLATES } from '@/components/ui/materialImport'
 import PendingDecisionBar from '@/features/contentReview/PendingDecisionBar'
 import MaterialEmptyState, { emptyMode } from '@/features/contentReview/MaterialEmptyState'
 import { isPendingNew, useOpenPendingFromQuery, usePendingRequests, withPending } from '@/features/contentReview/usePendingRequests'
@@ -45,28 +46,6 @@ function extractCefr(levelStr) {
   return CEFR_MAP[code] ?? { bg: '#eff6ff', text: '#1d4ed8', code: code || 'B1' }
 }
 
-const LISTENING_IMPORT_SAMPLE = [
-  {
-    title: 'Booking a table',
-    description: 'Hội thoại đặt bàn ở nhà hàng.',
-    category: 'CONVERSATION',
-    topic: 'Du lịch',
-    accent: 'US Accent',
-    cefrLevel: 'A2',
-    duration: '00:40',
-    audioUrl: 'https://example.com/audio/booking.mp3',
-    transcript: "A: I'd like to book a table for two tonight. B: Sure, what time? A: Seven o'clock, please.",
-    questions: [
-      {
-        question: 'How many people is the table for?',
-        options: ['One', 'Two', 'Three', 'Four'],
-        correctIndex: 1,
-        explanation: "Người nói đặt bàn 'for two'.",
-      },
-    ],
-    status: 'draft',
-  },
-]
 
 function ListeningPage() {
   const user = useAuthStore((s) => s.user)
@@ -562,15 +541,11 @@ function ListeningPage() {
         onConfirm={handleConfirmPermanentDelete}
         onCancel={() => setPermanentDeleteTarget(null)}
       />
-      <JsonImportModal
+      <MaterialImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        title="Nhập bài nghe từ JSON"
-        sample={LISTENING_IMPORT_SAMPLE}
+        template={IMPORT_TEMPLATES.listening}
         titleOf={(item) => item?.title}
-        validate={(item) =>
-          !item?.title?.trim?.() ? 'Thiếu title' : !item?.transcript && !item?.audioUrl ? 'Thiếu transcript hoặc audioUrl' : null
-        }
         toPayload={(item) => ({
           titleEn: item.title,
           titleVi: item.title,
@@ -579,6 +554,10 @@ function ListeningPage() {
           status: 'draft',
           questions: [],
           ...item,
+          durationSec:
+            String(item.duration || '')
+              .split(':')
+              .reduce((sum, part) => sum * 60 + (Number(part) || 0), 0) || 60,
         })}
         create={(payload) =>
           createListeningLesson(payload, { authorName: user?.displayName || user?.fullName, authorEmail: user?.email })

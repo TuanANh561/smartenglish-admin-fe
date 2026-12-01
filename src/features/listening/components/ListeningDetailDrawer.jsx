@@ -16,7 +16,6 @@ import {
   RotateCcw,
   RotateCw,
   Send,
-  Sparkles,
   Volume2,
 } from 'lucide-react'
 import { formatTime, parseDuration, stopAudio } from '@/lib/ipaHelper'
@@ -225,9 +224,7 @@ export default function ListeningDetailDrawer({
                 <Volume2 size={12} /> Có audio
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 border border-indigo-200">
-                <Sparkles size={12} /> Giọng đọc AI
-              </span>
+              <Badge tone="warning">Chưa có file âm thanh</Badge>
             )}
             <Badge tone={isOwner ? 'success' : 'neutral'}>Tác giả: {authorDisplay}</Badge>
           </div>
@@ -295,7 +292,7 @@ export default function ListeningDetailDrawer({
                   )}
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Thời lượng: <strong>{durationLabel}</strong> · {hasAudio ? 'Âm thanh chuẩn' : 'Giọng đọc AI'}
+                  Thời lượng: <strong>{durationLabel}</strong> · {hasAudio ? 'File âm thanh' : 'Đọc tự động từ bản chép lời'}
                 </p>
               </div>
             </div>

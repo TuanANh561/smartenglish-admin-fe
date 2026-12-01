@@ -1,6 +1,6 @@
 // Avatar: nếu có ảnh thì dùng, không thì hiện initials
 export function StudentAvatar({ student, size = 'md' }) {
-  const s = size === 'sm' ? 'h-7 w-7 text-[10px]' : 'h-9 w-9 text-xs'
+  const s = size === 'sm' ? 'h-7 w-7 text-xs' : 'h-9 w-9 text-xs'
   if (student.avatarUrl) {
     return (
       <img

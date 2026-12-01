@@ -7,7 +7,8 @@ import toast from 'react-hot-toast'
 import { Trash2 } from 'lucide-react'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import Pagination from '@/components/ui/Pagination'
-import DataImportWizardModal from '@/components/ui/DataImportWizardModal'
+import MaterialImportModal from '@/components/ui/MaterialImportModal'
+import { IMPORT_TEMPLATES } from '@/components/ui/materialImport'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { useAuthStore } from '@/store/authStore'
 import { useTopbarStore } from '@/store/topbarStore'
@@ -25,6 +26,7 @@ import {
   togglePublishReadingPassage,
   duplicateReadingPassage,
   normalizePassage,
+  createReadingPassage,
 } from './readingApi'
 import { useMyItems, useOwnership } from '@/features/contentReview/useOwnership'
 
@@ -53,7 +55,7 @@ function ReadingPage() {
 
   // ── Modal / Drawer State ───────────────────────────────────────────────────
   const [activePassage,        setActivePassage]        = useState(null)
-  const [isPdfImportOpen,      setIsPdfImportOpen]      = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [deleteTarget,         setDeleteTarget]         = useState(null)
   const [permanentTarget,      setPermanentTarget]      = useState(null)
   const [isDeleting,           setIsDeleting]           = useState(false)
@@ -324,7 +326,7 @@ function ReadingPage() {
             onOpenCreate={() => navigate('/app/hoc-lieu/bai-doc/tao-moi')}
             ownerFilter={own.isTeacher ? ownerFilter : null}
             onOwnerFilterChange={setOwnerFilter}
-            onOpenPdfImport={() => setIsPdfImportOpen(true)}
+            onOpenPdfImport={() => setImportOpen(true)}
             onReload={handleReload}
           />
 
@@ -425,16 +427,29 @@ function ReadingPage() {
       />
 
       {/* Modal Import PDF */}
-      <DataImportWizardModal
-        open={isPdfImportOpen}
-        onClose={() => setIsPdfImportOpen(false)}
-        defaultType="reading"
-        onImportSuccess={(newItems) => {
-          toast.success(`Đã import thành công ${newItems.length} bài đọc!`)
-          loadPassages()
-          refreshTrashCount()
-        }}
+      <MaterialImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        template={IMPORT_TEMPLATES.reading}
+        titleOf={(item) => item?.titleEn || item?.titleVi}
+        toPayload={(item) => ({
+          ...item,
+          titleVi: item.titleVi || item.titleEn,
+          status: 'draft',
+          questions: (item.questions || []).map((q, idx) => ({
+            id: idx + 1,
+            questionText: q.question,
+            options: q.options.map((opt, i) => `${String.fromCharCode(65 + i)}. ${opt}`),
+            correctAnswer: String.fromCharCode(65 + (q.correctIndex || 0)),
+            explanationVi: q.explanation || '',
+          })),
+          authorName: user?.displayName || user?.fullName,
+          authorEmail: user?.email,
+        })}
+        create={createReadingPassage}
+        onDone={loadPassages}
       />
+
     </div>
   )
 }

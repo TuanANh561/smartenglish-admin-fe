@@ -119,14 +119,14 @@ export default function ReadingToolbar({
           </button>
         )}
 
-        {/* Nút Import PDF */}
+        {/* Nút nhập JSON */}
         {!trashView && onOpenPdfImport && (
           <button
             type="button"
             onClick={onOpenPdfImport}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all shadow-2xs cursor-pointer hover:border-slate-300"
-            title="Nhập bài đọc từ file PDF"
-            aria-label="Nhập bài đọc từ file PDF"
+            title="Nhập bài đọc từ JSON"
+            aria-label="Nhập bài đọc từ JSON"
           >
             <Upload size={15} />
           </button>
