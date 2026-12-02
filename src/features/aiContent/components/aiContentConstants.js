@@ -91,10 +91,3 @@ export const EXAM_CATEGORY_NAMES = {
   LISTENING: 'Nghe hiểu',
   GENERAL: 'Tổng hợp',
 }
-
-export function confidenceTone(score) {
-  if (score >= 90) return 'success'
-  if (score >= 80) return 'info'
-  if (score >= 70) return 'warning'
-  return 'danger'
-}
