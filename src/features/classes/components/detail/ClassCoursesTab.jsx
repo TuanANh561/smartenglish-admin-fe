@@ -233,7 +233,7 @@ export default function ClassCoursesTab({
                       <div className="mt-1 flex items-center gap-4 text-xs text-slate-500 flex-wrap">
                         <span className="flex items-center gap-1 font-medium text-slate-700">
                           <ShieldCheck size={14} className="text-slate-500" />
-                          <span>GV: {course.authorName || 'Thầy John Smith'}</span>
+                          <span>GV: {course.authorName || 'Giáo viên'}</span>
                         </span>
                         <span className="flex items-center gap-1">
                           <Layers size={14} className="text-slate-400" />

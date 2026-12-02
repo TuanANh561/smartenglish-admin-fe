@@ -1527,7 +1527,7 @@ function CommunityPage() {
       const req = {
         authorId: myId,
         authorName: myName,
-        authorEmail: user?.email || (isAdmin ? 'admin@smartenglish.vn' : 'mai.ht@gmail.com'),
+        authorEmail: user?.email || null,
         authorRole: isAdmin ? 'Quản trị viên' : 'Giáo viên',
         authorTitle: isAdmin ? 'Quản trị viên' : 'Senior Instructor • SmartEnglish AI',
         authorAvatar: myAvatar,
