@@ -266,7 +266,7 @@ export default function ClassOverviewTab({
             <span className="text-xs font-medium text-slate-400 block mb-1">Giáo viên phụ trách</span>
             <div className="flex items-center gap-2 text-slate-800 font-semibold">
               <Shield size={16} className="text-brand-500" />
-              <span>{formatTeacherName(cls.teacherName, cls.teacherId) || 'Thầy John Smith'}</span>
+              <span>{formatTeacherName(cls.teacherName, cls.teacherId)}</span>
             </div>
           </div>
 

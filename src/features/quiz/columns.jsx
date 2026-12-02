@@ -43,8 +43,7 @@ export function buildQuizColumns({ onView, onEdit, onDelete, currentUser }) {
     if (isTeacher) {
       return (
         row.authorEmail === currentUser.email ||
-        row.authorName === currentUser.displayName ||
-        row.authorName === 'Hoàng Thị Mai'
+        row.authorName === currentUser.displayName
       )
     }
     return (
@@ -221,8 +220,7 @@ export function buildShortTestColumns({ onView, onEdit, onDelete, onAssign, curr
     if (isTeacher) {
       return (
         row.authorEmail === currentUser.email ||
-        row.authorName === currentUser.displayName ||
-        row.authorName === 'Hoàng Thị Mai'
+        row.authorName === currentUser.displayName
       )
     }
     return (

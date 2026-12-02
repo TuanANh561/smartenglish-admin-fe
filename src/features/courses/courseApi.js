@@ -2,6 +2,9 @@ import { loadPendingOr, savePendingOr } from '@/features/contentReview/contentRe
 import { api } from '@/lib/api'
 import { ENDPOINTS } from '@/lib/endpoints'
 
+const isSystemCourse = (bCourse) =>
+  bCourse.createdBy == null || Number(bCourse.createdBy) <= 1 || Number(bCourse.id) <= 4
+
 /**
  * Chuẩn hóa một bản ghi Course từ Backend DTO sang cấu trúc dữ liệu cho Web Admin UI
  */
@@ -44,20 +47,9 @@ export function adaptBackendCourse(bCourse) {
     isPublished: Boolean(bCourse.isPublished),
     isPremium: Boolean(bCourse.isPremium),
     createdBy: bCourse.createdBy != null ? bCourse.createdBy : 1,
-    authorName:
-      Number(bCourse.createdBy) === 2 || bCourse.authorName === 'Hoàng Thị Mai' || bCourse.authorEmail === 'teacher.mai@smartenglish.com'
-        ? 'Cô Hoàng Mai'
-        : Number(bCourse.createdBy) === 29 || bCourse.authorName === 'Thầy John' || bCourse.authorEmail === 'teacher.john@smartenglish.com'
-        ? 'Thầy John'
-        : (Number(bCourse.createdBy) === 1 || bCourse.createdBy == null || Number(bCourse.id) <= 4)
-        ? 'Hệ thống'
-        : (bCourse.authorName || 'Giáo viên'),
-    authorEmail:
-      bCourse.createdBy === 2
-        ? 'teacher.mai@smartenglish.com'
-        : bCourse.createdBy === 29
-        ? 'teacher.john@smartenglish.com'
-        : (bCourse.authorEmail || 'admin@smartenglish.edu.vn'),
+    // Tên, email người tạo do backend lấy từ tài khoản thật (createdBy); khóa hệ thống không có người tạo riêng
+    authorName: isSystemCourse(bCourse) ? 'Hệ thống' : (bCourse.authorName || 'Giáo viên'),
+    authorEmail: isSystemCourse(bCourse) ? null : (bCourse.authorEmail || null),
     lessonCount: bCourse.totalLessons || mappedLessons.length || 0,
     // Dữ liệu thực từ BE — null nếu chưa có, UI sẽ hiển thị '—'
     studentCount: bCourse.studentCount ?? bCourse.enrollmentCount ?? null,
