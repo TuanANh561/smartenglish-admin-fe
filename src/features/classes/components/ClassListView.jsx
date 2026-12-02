@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, Pencil, Plus, RefreshCw, Search, Trash2, BookOpen, Crown, Sparkles, ShieldAlert, ArrowRight } from 'lucide-react'
+import { ArrowLeft, Eye, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2, BookOpen, Crown, Sparkles, ShieldAlert, ArrowRight } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { cn } from '@/lib/utils'
 import Pagination from '@/components/ui/Pagination'
 import Select from '@/components/ui/Select'
@@ -14,10 +15,20 @@ const STATUS_TONE = {
 }
 import { http } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
-import { createClass, deleteClass, getTeacherClasses, updateClass, getTeacherQuotaStatus } from '../classApi'
+import {
+  createClass,
+  deleteClass,
+  deleteClassPermanently,
+  getTeacherClasses,
+  getTrashedClasses,
+  restoreClass,
+  updateClass,
+  getTeacherQuotaStatus,
+} from '../classApi'
 import { getClassCourseIds } from '../classCourseHelper'
 import ClassFormModal from './ClassFormModal'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 
 const STATUS_FILTERS = [
   { value: '', label: 'Tất cả trạng thái' },
@@ -88,6 +99,14 @@ export default function ClassListView({ onViewClass }) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingClass, setEditingClass] = useState(null)
 
+  // Thùng rác: lớp đã xoá vẫn giữ học viên, bài tập cho tới khi xoá vĩnh viễn
+  const [trashMode, setTrashMode] = useState(false)
+  const [trashClasses, setTrashClasses] = useState([])
+  const [trashLoading, setTrashLoading] = useState(false)
+  // { action: 'trash' | 'restore' | 'purge', cls }
+  const [confirm, setConfirm] = useState(null)
+  const [processing, setProcessing] = useState(false)
+
   const loadQuota = async () => {
     // Admin quản lý toàn hệ thống, không áp dụng quota và không bao giờ yêu cầu nâng cấp gói
     if (isAdmin) {
@@ -121,10 +140,32 @@ export default function ClassListView({ onViewClass }) {
     }
   }
 
+  const loadTrash = async () => {
+    setTrashLoading(true)
+    try {
+      const data = await getTrashedClasses()
+      setTrashClasses(Array.isArray(data) ? data : [])
+    } catch (err) {
+      console.warn('Lỗi khi tải thùng rác lớp học:', err)
+      setTrashClasses([])
+    } finally {
+      setTrashLoading(false)
+    }
+  }
+
   useEffect(() => {
     loadClasses()
     loadQuota()
   }, [user?.id, user?.role, statusFilter])
+
+  useEffect(() => {
+    loadTrash()
+  }, [user?.id, user?.role])
+
+  const toggleTrashMode = () => {
+    setTrashMode((v) => !v)
+    setPage(1)
+  }
 
   // Debounced or direct search on Enter / button
   const handleSearchKeyDown = (e) => {
@@ -152,18 +193,56 @@ export default function ClassListView({ onViewClass }) {
     setIsModalOpen(true)
   }
 
-  const handleDeleteClass = async (cls, e) => {
-    e.stopPropagation()
-    if (window.confirm(`Bạn có chắc chắn muốn xóa lớp học "${cls.name}" không?`)) {
-      try {
-        await deleteClass(cls.id)
-        await loadClasses()
-        await loadQuota()
-      } catch (err) {
-        alert(err?.message || 'Không thể xóa lớp học này')
+  const askConfirm = (action, cls, e) => {
+    e?.stopPropagation()
+    setConfirm({ action, cls })
+  }
+
+  const handleConfirm = async () => {
+    if (!confirm) return
+    const { action, cls } = confirm
+    setProcessing(true)
+    try {
+      if (action === 'trash') {
+        const res = await deleteClass(cls.id)
+        toast.success(res?.pendingReview ? 'Đã gửi yêu cầu xoá lớp, chờ quản trị viên duyệt' : 'Đã chuyển lớp học vào thùng rác')
+      } else if (action === 'restore') {
+        await restoreClass(cls.id)
+        toast.success('Đã khôi phục lớp học')
+      } else {
+        await deleteClassPermanently(cls.id)
+        toast.success('Đã xoá vĩnh viễn lớp học')
       }
+      setConfirm(null)
+      await Promise.all([loadClasses(), loadTrash(), loadQuota()])
+    } catch (err) {
+      toast.error(err?.message || 'Không thể thực hiện thao tác này')
+    } finally {
+      setProcessing(false)
     }
   }
+
+  const CONFIRM_TEXT = {
+    trash: {
+      title: 'Chuyển lớp học vào thùng rác',
+      description: (name) => `Lớp "${name}" sẽ được chuyển vào thùng rác. Học viên và bài tập của lớp vẫn được giữ, bạn có thể khôi phục lại bất kỳ lúc nào.`,
+      confirmLabel: 'Chuyển vào thùng rác',
+      variant: 'danger',
+    },
+    restore: {
+      title: 'Khôi phục lớp học',
+      description: (name) => `Khôi phục lớp "${name}" về danh sách lớp đang quản lý?`,
+      confirmLabel: 'Khôi phục',
+      variant: 'primary',
+    },
+    purge: {
+      title: 'Xoá vĩnh viễn lớp học',
+      description: (name) => `Lớp "${name}" cùng toàn bộ học viên, bài tập và bài nộp sẽ bị xoá hẳn. Thao tác này không thể hoàn tác.`,
+      confirmLabel: 'Xoá vĩnh viễn',
+      variant: 'danger',
+    },
+  }
+  const confirmText = confirm ? CONFIRM_TEXT[confirm.action] : null
 
   const handleFormSubmit = async (payload) => {
     try {
@@ -180,14 +259,20 @@ export default function ClassListView({ onViewClass }) {
       if (errMsg.includes('gói') || errMsg.includes('hạn mức') || errMsg.includes('PREMIUM_LIMIT_EXCEEDED') || err?.status === 402 || err?.status === 403) {
         setUpgradeModal({ open: true, message: errMsg })
       } else {
-        alert(errMsg)
+        toast.error(errMsg)
       }
     }
   }
 
   // Client-side pagination
   const rejectedCount = classes.filter((c) => c.status === 'REJECTED').length
-  const filtered = classes.filter((c) => {
+  const isLoading = trashMode ? trashLoading : loading
+  const filtered = (trashMode ? trashClasses : classes).filter((c) => {
+    if (trashMode) {
+      if (!search.trim()) return true
+      const q = search.toLowerCase()
+      return (c.name || '').toLowerCase().includes(q) || (c.joinCode || '').toLowerCase().includes(q)
+    }
     // Lớp bị từ chối chưa từng hoạt động: admin không cần thấy, giáo viên xem riêng ở bộ lọc "Bị từ chối"
     if (c.status === 'REJECTED' && (isAdmin || statusFilter !== 'REJECTED')) return false
     if (statusFilter === 'REJECTED' && c.status !== 'REJECTED') return false
@@ -315,6 +400,15 @@ export default function ClassListView({ onViewClass }) {
 
       {/* Table card */}
       <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+        {trashMode && (
+          <div className="flex items-center gap-1.5 bg-amber-50/90 border-b border-amber-200 px-6 py-2.5 text-xs font-medium text-amber-800">
+            <Trash2 size={14} className="text-amber-600 shrink-0" />
+            <span>
+              Bạn đang xem các lớp học trong <strong>Thùng rác</strong> ({trashClasses.length}). Bạn có thể khôi phục hoặc xoá vĩnh viễn bất kỳ lúc nào.
+            </span>
+          </div>
+        )}
+
         {/* Toolbar & Search */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-b border-slate-100">
           <div className="flex items-center gap-3 flex-1">
@@ -323,12 +417,13 @@ export default function ClassListView({ onViewClass }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Tìm kiếm tên lớp, mã lớp (nhấn Enter)..."
+                            placeholder={trashMode ? 'Tìm kiếm trong thùng rác...' : 'Tìm kiếm tên lớp, mã lớp (nhấn Enter)...'}
               className="w-full max-w-sm text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent"
             />
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
+            {!trashMode && (
             <Select
               value={statusFilter}
               onChange={(e) => {
@@ -339,9 +434,10 @@ export default function ClassListView({ onViewClass }) {
               containerClassName="w-36 shrink-0"
               options={isAdmin ? STATUS_FILTERS : TEACHER_STATUS_FILTERS}
             />
+            )}
 
             {/* Nút nâng cấp — chỉ hiện với giáo viên khi đã hết quota */}
-            {!isAdmin && quota && !quota.canCreateMoreClasses && (
+            {!trashMode && !isAdmin && quota && !quota.canCreateMoreClasses && (
               <button
                 type="button"
                 onClick={() => navigate('/app/goi-dich-vu')}
@@ -355,17 +451,48 @@ export default function ClassListView({ onViewClass }) {
             <button
               type="button"
               onClick={() => {
-                loadClasses()
-                loadQuota()
+                if (trashMode) {
+                  loadTrash()
+                } else {
+                  loadClasses()
+                  loadQuota()
+                }
               }}
-              disabled={loading}
+              disabled={isLoading}
               title="Làm mới"
               aria-label="Làm mới danh sách lớp"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-60 transition-colors cursor-pointer"
             >
-              <RefreshCw size={15} className={cn(loading && 'animate-spin')} />
+              <RefreshCw size={15} className={cn(isLoading && 'animate-spin')} />
             </button>
 
+            <button
+              type="button"
+              onClick={toggleTrashMode}
+              className={cn(
+                'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors shadow-2xs cursor-pointer',
+                trashMode
+                  ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200',
+              )}
+              title={trashMode ? 'Quay lại danh sách lớp học' : `Thùng rác (${trashClasses.length})`}
+              aria-label={trashMode ? 'Quay lại danh sách lớp học' : `Thùng rác (${trashClasses.length})`}
+            >
+              {trashMode ? (
+                <ArrowLeft size={16} />
+              ) : (
+                <>
+                  <Trash2 size={16} />
+                  {trashClasses.length > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white shadow-xs">
+                      {trashClasses.length}
+                    </span>
+                  )}
+                </>
+              )}
+            </button>
+
+            {!trashMode && (
             <button
               type="button"
               onClick={handleOpenCreate}
@@ -374,6 +501,7 @@ export default function ClassListView({ onViewClass }) {
               <Plus size={15} />
               <span>Tạo lớp học</span>
             </button>
+            )}
           </div>
         </div>
 
@@ -390,12 +518,12 @@ export default function ClassListView({ onViewClass }) {
                 <th className={`px-2 py-3 ${isAdmin ? 'w-[8%]' : 'w-[9%]'} whitespace-nowrap`}>MÃ LỚP</th>
                 <th className={`px-2 py-3 text-center ${isAdmin ? 'w-[7%]' : 'w-[8%]'} whitespace-nowrap`}>HỌC VIÊN</th>
                 <th className={`px-2 py-3 text-center ${isAdmin ? 'w-[6%]' : 'w-[6%]'} whitespace-nowrap`}>BÀI TẬP</th>
-                <th className={`px-2 py-3 ${isAdmin ? 'w-[12%]' : 'w-[12%]'} whitespace-nowrap`}>TRẠNG THÁI</th>
+                <th className="px-2 py-3 w-[12%] whitespace-nowrap">{trashMode ? 'NGÀY XOÁ' : 'TRẠNG THÁI'}</th>
                 <th className="px-3 py-3 text-right w-[12%] whitespace-nowrap">THAO TÁC</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {loading ? (
+              {isLoading ? (
                 <tr>
                   <td colSpan={isAdmin ? 8 : 7} className="py-8 text-center">
                     <LoadingSpinner text="Đang tải danh sách lớp học..." />
@@ -404,7 +532,7 @@ export default function ClassListView({ onViewClass }) {
               ) : paged.length === 0 ? (
                 <tr>
                   <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center text-sm text-slate-400">
-                    Không tìm thấy lớp học nào phù hợp
+                    {trashMode ? 'Thùng rác trống' : 'Không tìm thấy lớp học nào phù hợp'}
                   </td>
                 </tr>
               ) : (
@@ -417,8 +545,8 @@ export default function ClassListView({ onViewClass }) {
                   return (
                     <tr
                       key={cls.id}
-                      onClick={() => onViewClass(cls)}
-                      className="group transition-colors hover:bg-slate-50/50 cursor-pointer"
+                      onClick={() => !trashMode && onViewClass(cls)}
+                      className={cn('group transition-colors hover:bg-slate-50/50', !trashMode && 'cursor-pointer')}
                     >
                       {/* Tên lớp */}
                       <td className="px-3 py-3">
@@ -514,6 +642,11 @@ export default function ClassListView({ onViewClass }) {
 
                       {/* Trạng thái */}
                       <td className="px-2 py-3 whitespace-nowrap">
+                        {trashMode ? (
+                          <span className="text-xs text-slate-500">
+                            {cls.deletedAt ? new Date(cls.deletedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                          </span>
+                        ) : (
                         <span
                           className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0"
                           style={{
@@ -527,10 +660,33 @@ export default function ClassListView({ onViewClass }) {
                           />
                           <span className="whitespace-nowrap">{statusMeta.label}</span>
                         </span>
+                        )}
                       </td>
 
                       {/* Thao tác */}
                       <td className="px-3 py-3 text-right whitespace-nowrap">
+                        {trashMode ? (
+                        <div className="flex items-center justify-end gap-1.5 text-slate-400">
+                          <button
+                            type="button"
+                            onClick={(e) => askConfirm('restore', cls, e)}
+                            className="rounded-lg p-1.5 hover:bg-brand-50 hover:text-brand-600 transition-colors cursor-pointer shrink-0"
+                            title="Khôi phục"
+                            aria-label="Khôi phục lớp học"
+                          >
+                            <RotateCcw size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => askConfirm('purge', cls, e)}
+                            className="rounded-lg p-1.5 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer shrink-0"
+                            title="Xoá vĩnh viễn"
+                            aria-label="Xoá vĩnh viễn lớp học"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                        ) : (
                         <div className="flex items-center justify-end gap-1.5 text-slate-400">
                           <button
                             type="button"
@@ -553,13 +709,14 @@ export default function ClassListView({ onViewClass }) {
                           </button>
                           <button
                             type="button"
-                            onClick={(e) => handleDeleteClass(cls, e)}
+                            onClick={(e) => askConfirm('trash', cls, e)}
                             className="rounded-lg p-1.5 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer shrink-0"
-                            title="Xóa"
+                            title="Chuyển vào thùng rác"
                           >
                             <Trash2 size={16} />
                           </button>
                         </div>
+                        )}
                       </td>
                     </tr>
                   )
@@ -584,6 +741,17 @@ export default function ClassListView({ onViewClass }) {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        onClose={() => !processing && setConfirm(null)}
+        onConfirm={handleConfirm}
+        title={confirmText?.title}
+        description={confirmText && confirm ? confirmText.description(confirm.cls.name) : ''}
+        confirmLabel={confirmText?.confirmLabel}
+        variant={confirmText?.variant}
+        loading={processing}
+      />
 
       {/* Create / Edit Modal */}
       <ClassFormModal
