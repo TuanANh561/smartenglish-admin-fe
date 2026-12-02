@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Tabs from '@/components/ui/Tabs'
@@ -20,6 +21,7 @@ import MediaPreviewModal from './components/detail/MediaPreviewModal'
 import PendingDecisionBar from '@/features/contentReview/PendingDecisionBar'
 import MaterialEmptyState from '@/features/contentReview/MaterialEmptyState'
 import { fetchContentReviewDetail } from '@/features/contentReview/contentReviewApi'
+import { getUser } from '@/features/users/usersApi'
 
 const TABS = [
   { value: 'overview', label: 'Tổng quan' },
@@ -149,6 +151,24 @@ function CourseDetailPage() {
     loadCourseData()
   }, [loadCourseData])
 
+  // Khóa học do giáo viên tạo: hiện tên và email thật của người tạo thay cho nhãn chung "Giáo viên"
+  const creatorId =
+    course?.createdBy != null && course.authorName !== 'Hệ thống' && Number(course.createdBy) !== 1
+      ? Number(course.createdBy)
+      : null
+  const isSelfCreated = creatorId != null && user?.id != null && Number(user.id) === creatorId
+  const creatorQuery = useQuery({
+    queryKey: ['user-detail', creatorId],
+    queryFn: () => getUser(creatorId),
+    enabled: creatorId != null && isAdmin && !isSelfCreated,
+    staleTime: 5 * 60 * 1000,
+  })
+  const creator = isSelfCreated
+    ? { name: user.displayName, email: user.email }
+    : creatorQuery.data
+      ? { name: creatorQuery.data.displayName || creatorQuery.data.fullName, email: creatorQuery.data.email }
+      : null
+
   const isOwned = useMemo(() => {
     if (!user || !course) return false
     // Kiểm tra xem khóa học có phải của giáo viên riêng biệt (Thầy John, Cô Hoàng Mai...)
@@ -269,6 +289,7 @@ function CourseDetailPage() {
       {/* Header Banner */}
       <CourseDetailBanner
         course={course}
+        creator={creator}
         canManage={canManage}
         onTogglePublish={handleTogglePublish}
         navigate={navigate}
