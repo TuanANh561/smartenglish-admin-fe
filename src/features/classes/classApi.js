@@ -38,6 +38,18 @@ export const deleteClass = (classId) =>
     path: { id: classId },
   })
 
+export const getTrashedClasses = () => api.get(ENDPOINTS.teacher.classTrash)
+
+export const restoreClass = (classId) =>
+  api.post(ENDPOINTS.teacher.restoreClass, {
+    path: { id: classId },
+  })
+
+export const deleteClassPermanently = (classId) =>
+  api.del(ENDPOINTS.teacher.deleteClassPermanent, {
+    path: { id: classId },
+  })
+
 export const getClassMembers = (classId) =>
   api.get(ENDPOINTS.teacher.classMembers, {
     path: { id: classId },

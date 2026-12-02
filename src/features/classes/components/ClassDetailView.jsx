@@ -35,6 +35,7 @@ import ClassCoursesTab from './detail/ClassCoursesTab'
 import ClassStudentsTab from './detail/ClassStudentsTab'
 import CreateAssignmentModal from './detail/CreateAssignmentModal'
 import ClassFormModal from './ClassFormModal'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 
 const DETAIL_TABS = [
   { key: 'overview', label: 'Tổng quan', icon: LayoutGrid },
@@ -49,6 +50,8 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
   const [currentCls, setCurrentCls] = useState(cls)
   const [activeTab, setActiveTab] = useState('overview')
   const [copied, setCopied] = useState(false)
+  const [memberToRemove, setMemberToRemove] = useState(null)
+  const [removingMember, setRemovingMember] = useState(false)
 
   const userRole = (user?.role || '').toLowerCase()
   const isAdmin = userRole === 'admin' || userRole === 'role_admin'
@@ -125,14 +128,22 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
     await loadMembers()
   }
 
-  const handleRemoveMember = async (userId, studentName) => {
-    if (window.confirm(`Bạn có chắc chắn muốn xóa học viên "${studentName}" khỏi lớp?`)) {
-      try {
-        await removeMember(currentCls.id, userId)
-        await loadMembers()
-      } catch (err) {
-        alert(err?.message || 'Không thể xóa học viên khỏi lớp')
-      }
+  const handleRemoveMember = (userId, studentName) => {
+    setMemberToRemove({ userId, studentName })
+  }
+
+  const confirmRemoveMember = async () => {
+    if (!memberToRemove) return
+    setRemovingMember(true)
+    try {
+      await removeMember(currentCls.id, memberToRemove.userId)
+      await loadMembers()
+      toast.success('Đã xoá học viên khỏi lớp')
+      setMemberToRemove(null)
+    } catch (err) {
+      toast.error(err?.message || 'Không thể xoá học viên khỏi lớp')
+    } finally {
+      setRemovingMember(false)
     }
   }
 
@@ -369,6 +380,16 @@ export default function ClassDetailView({ cls, onBack, onViewStudent }) {
         initialData={currentCls}
         onSubmit={handleUpdateClass}
         quota={null}
+      />
+
+      <ConfirmDialog
+        open={Boolean(memberToRemove)}
+        onClose={() => !removingMember && setMemberToRemove(null)}
+        onConfirm={confirmRemoveMember}
+        title="Xoá học viên khỏi lớp"
+        description={memberToRemove ? `Học viên "${memberToRemove.studentName}" sẽ không còn trong lớp này.` : ''}
+        confirmLabel="Xoá khỏi lớp"
+        loading={removingMember}
       />
     </div>
   )

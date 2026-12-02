@@ -16,7 +16,6 @@ import {
 import Badge from '@/components/ui/Badge'
 import { cn } from '@/lib/utils'
 import {
-  confidenceTone,
   STATUS_BADGE,
   mapAiTypeToExamCategory,
   EXAM_CATEGORY_NAMES,
@@ -229,7 +228,7 @@ export default function AiContentCard({
         </div>
       </div>
 
-      {/* Footer: Số câu hỏi, % độ tin cậy và nút thao tác */}
+      {/* Footer: Số câu hỏi và nút thao tác */}
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
         <div className="flex items-center gap-2 text-xs text-slate-500">
           {item.questions?.length > 0 && (
@@ -238,10 +237,6 @@ export default function AiContentCard({
               {item.questions.length} câu hỏi
             </span>
           )}
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200/70">
-            <Sparkles size={11} className="text-amber-500 fill-amber-400" />
-            {item.confidenceScore ?? 92}% tin cậy
-          </span>
         </div>
 
         {/* Action buttons */}

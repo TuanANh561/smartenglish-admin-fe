@@ -290,6 +290,9 @@ export const ENDPOINTS = {
   teacher: {
     classes: '/api/v1/teacher/classes',
     classDetail: '/api/v1/teacher/classes/:id',
+    classTrash: '/api/v1/teacher/classes/trash',
+    restoreClass: '/api/v1/teacher/classes/:id/restore',
+    deleteClassPermanent: '/api/v1/teacher/classes/:id/permanent',
     classMembers: '/api/v1/teacher/classes/:id/members',
     removeMember: '/api/v1/teacher/classes/:id/members/:userId',
     assignments: '/api/v1/teacher/classes/:id/assignments',

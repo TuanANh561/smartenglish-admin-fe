@@ -20,7 +20,6 @@ import {
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import {
-  confidenceTone,
   STATUS_BADGE,
   TYPE_ICON,
   TYPE_LABELS,
@@ -62,13 +61,7 @@ export default function AiDetailView({
           <Badge tone={STATUS_BADGE[item.status]?.tone ?? 'info'}>
             {STATUS_BADGE[item.status]?.label ?? item.status}
           </Badge>
-          {canManage ? (
-            <Badge tone={confidenceTone(item.confidenceScore ?? 92)}>
-              Độ tin cậy {item.confidenceScore ?? 92}%
-            </Badge>
-          ) : (
-            <Badge tone="info">Chỉ xem</Badge>
-          )}
+          {!canManage && <Badge tone="info">Chỉ xem</Badge>}
 
           {isApproved && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">

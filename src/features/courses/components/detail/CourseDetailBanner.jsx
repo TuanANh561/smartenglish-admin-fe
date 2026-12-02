@@ -8,6 +8,7 @@ import { formatNumber } from '@/lib/utils'
  */
 export default function CourseDetailBanner({
   course,
+  creator,
   canManage,
   onEdit,
   onTogglePublish,
@@ -66,8 +67,9 @@ export default function CourseDetailBanner({
                 >
                   {course.authorName === 'Hệ thống' || course.createdBy === 1
                     ? 'Hệ thống'
-                    : course.authorName}
+                    : creator?.name || course.authorName}
                 </strong>
+                {creator?.email ? <span className="text-ink-muted">({creator.email})</span> : null}
               </span>
             </div>
 

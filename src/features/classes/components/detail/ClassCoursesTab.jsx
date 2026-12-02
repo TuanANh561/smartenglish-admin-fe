@@ -30,6 +30,7 @@ import {
   buildCourseUpdatePayload,
 } from '../../classCourseHelper'
 import { updateClass } from '../../classApi'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 
 export default function ClassCoursesTab({
   cls,
@@ -41,6 +42,7 @@ export default function ClassCoursesTab({
   const [allCourses, setAllCourses] = useState([])
   const [loading, setLoading] = useState(true)
   const [expandedCourseId, setExpandedCourseId] = useState(null)
+  const [courseToDetach, setCourseToDetach] = useState(null)
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false)
   const [attachedCourses, setAttachedCourses] = useState([])
 
@@ -95,12 +97,17 @@ export default function ClassCoursesTab({
   }
 
   const handleDetach = (courseId, courseTitle) => {
-    if (window.confirm(`Gỡ khóa học "${courseTitle}" khỏi lớp này?`)) {
-      saveCourseIds(
-        getClassCourseIds(cls).filter((id) => id !== Number(courseId)),
-        'Đã gỡ khóa học khỏi lớp',
-      )
-    }
+    setCourseToDetach({ courseId, courseTitle })
+  }
+
+  const confirmDetach = async () => {
+    if (!courseToDetach) return
+    const { courseId } = courseToDetach
+    setCourseToDetach(null)
+    await saveCourseIds(
+      getClassCourseIds(cls).filter((id) => id !== Number(courseId)),
+      'Đã gỡ khóa học khỏi lớp',
+    )
   }
 
   const toggleExpand = (courseId) => {
@@ -375,6 +382,15 @@ export default function ClassCoursesTab({
           teacherId={cls?.teacherId}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(courseToDetach)}
+        onClose={() => setCourseToDetach(null)}
+        onConfirm={confirmDetach}
+        title="Gỡ khóa học khỏi lớp"
+        description={courseToDetach ? `Gỡ khóa học "${courseToDetach.courseTitle}" khỏi lớp này?` : ''}
+        confirmLabel="Gỡ khóa học"
+      />
     </div>
   )
 }
