@@ -14,6 +14,7 @@ import Tabs from "@/components/ui/Tabs";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/store/authStore";
 import { fetchContentReviews } from "./contentReviewApi";
+import AiReviewsPanel from "./AiReviewsPanel";
 import ClassReviewsPanel from "./ClassReviewsPanel";
 import {
   ACTION_META,
@@ -72,6 +73,7 @@ function ContentReviewPage() {
           {[
             ["content", "Học liệu"],
             ["classes", "Lớp học"],
+            ["ai", "Nội dung AI"],
           ].map(([value, label]) => (
             <Button
               key={value}
@@ -87,6 +89,8 @@ function ContentReviewPage() {
 
       {area === "classes" ? (
         <ClassReviewsPanel />
+      ) : area === "ai" ? (
+        <AiReviewsPanel />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">

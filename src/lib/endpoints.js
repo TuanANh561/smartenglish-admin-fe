@@ -163,6 +163,7 @@ export const ENDPOINTS = {
     approve: '/admin/ai/contents/:id/approve',
     reject: '/admin/ai/contents/:id/reject',
     update: '/admin/ai/contents/:id',
+    statistics: '/admin/ai/contents/statistics',
   },
   aiSettings: {
     prompts: '/admin/ai/prompts',

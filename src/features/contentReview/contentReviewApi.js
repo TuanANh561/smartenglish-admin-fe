@@ -21,6 +21,9 @@ export const fetchClassReviews = () => api.get(ENDPOINTS.teacher.classReviews)
 
 export const fetchClassReviewCount = () => api.get(ENDPOINTS.teacher.classReviewCount)
 
+/** Thống kê nội dung AI, dùng trường pending cho số đang chờ duyệt. */
+export const fetchAiPendingCount = () => api.get(ENDPOINTS.aiContent.statistics)
+
 export const approveClassReview = (id) => api.put(ENDPOINTS.teacher.approveClassReview, { path: { id } })
 
 export const rejectClassReview = (id, reason) =>

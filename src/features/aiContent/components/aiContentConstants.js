@@ -91,3 +91,11 @@ export const EXAM_CATEGORY_NAMES = {
   LISTENING: 'Nghe hiểu',
   GENERAL: 'Tổng hợp',
 }
+
+const SYSTEM_AUTHORS = new Set(['', 'ai system', 'system', 'admin', 'hệ thống', 'quản trị viên'])
+
+/** Tên giáo viên tạo nội dung AI; nội dung do hệ thống / quản trị viên tạo thì trả về null. */
+export const aiAuthor = (item) => {
+  const name = String(item?.createdBy ?? '').trim()
+  return SYSTEM_AUTHORS.has(name.toLowerCase()) ? null : name
+}

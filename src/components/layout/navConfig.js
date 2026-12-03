@@ -119,10 +119,10 @@ export const NAV_GROUPS = [
     items: [
       {
         to: '/app/noi-dung-ai',
-        label: 'Duyệt nội dung AI',
+        label: 'Nội dung AI',
         labelByRole: {
           teacher: 'Tạo nội dung AI',
-          admin: 'Duyệt nội dung AI',
+          admin: 'Nội dung AI',
         },
         icon: Sparkles,
         roles: ['admin', 'teacher'],
@@ -242,7 +242,7 @@ export const ROUTE_META = {
     description: 'Thêm, sửa, xoá học liệu của giáo viên chỉ được áp dụng sau khi quản trị viên duyệt',
   },
   '/app/noi-dung-ai': {
-    title: 'Tạo — Duyệt nội dung AI',
+    title: 'Nội dung AI',
     description: 'Quản lý nội dung do AI sinh ra',
   },
   '/app/voice-ai': { title: 'Cấu hình AI', description: 'Quản lý nhà cung cấp, khóa API và mô hình AI hệ thống' },
