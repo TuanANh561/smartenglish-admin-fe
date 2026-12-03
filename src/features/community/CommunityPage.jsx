@@ -43,6 +43,8 @@ function CommunityPage() {
   const myName = user?.displayName || user?.name || 'Người dùng'
   const myAvatar =
     sanitizeAvatarUrl(user?.avatarUrl || user?.avatar) || ''
+  // Ảnh base64 hoặc quá dài vượt giới hạn 2048 ký tự của server, chỉ dùng để hiển thị
+  const apiAvatar = myAvatar && !myAvatar.startsWith('data:') && myAvatar.length <= 2048 ? myAvatar : ''
 
   const [posts, setPosts] = useState([])
   const [isLoadingPosts, setIsLoadingPosts] = useState(true)
@@ -969,7 +971,7 @@ function CommunityPage() {
   const handleCreateGroup = async ({ name, members, avatar }) => {
     try {
       const memberList = [
-        { userId: myId, name: myName, avatar: myAvatar, role: 'OWNER' },
+        { userId: myId, name: myName, avatar: apiAvatar, role: 'OWNER' },
         ...members.map((m) => ({
           userId: Number(m.id || m.userId || Date.now()),
           name: m.name || m.displayName,
@@ -1021,7 +1023,7 @@ function CommunityPage() {
     const payload = {
       senderId: myId,
       senderName: myName,
-      senderAvatar: myAvatar,
+      senderAvatar: apiAvatar,
       type: 'TEXT',
       content: text,
       replyTo: replyTarget
@@ -1157,7 +1159,7 @@ function CommunityPage() {
       const payload = {
         senderId: myId,
         senderName: myName,
-        senderAvatar: myAvatar,
+        senderAvatar: apiAvatar,
         ...mediaData,
       }
       const res = await http.post(`/api/v1/social/conversations/${conversationId}/messages`, payload)
@@ -1251,7 +1253,7 @@ function CommunityPage() {
       }
 
       const res = await http.post(
-        `/api/v1/social/conversations/${targetConversationId}/share-post?senderAvatar=${encodeURIComponent(myAvatar)}`,
+        `/api/v1/social/conversations/${targetConversationId}/share-post?senderAvatar=${encodeURIComponent(apiAvatar)}`,
         postInfo,
       )
       const savedMsg = res?.data || res
@@ -1301,7 +1303,7 @@ function CommunityPage() {
       const body = {
         requesterId: myId,
         requesterName: myName,
-        requesterAvatar: myAvatar,
+        requesterAvatar: apiAvatar,
         addresseeId: targetUserId,
         addresseeName: targetUser.name || targetUser.displayName || targetUser.username || targetUser.email,
         addresseeAvatar: targetUser.avatarUrl || targetUser.avatar || '',
@@ -1530,7 +1532,7 @@ function CommunityPage() {
         authorEmail: user?.email || null,
         authorRole: isAdmin ? 'Quản trị viên' : 'Giáo viên',
         authorTitle: isAdmin ? 'Quản trị viên' : 'Senior Instructor • SmartEnglish AI',
-        authorAvatar: myAvatar,
+        authorAvatar: apiAvatar,
         content: postContent.trim(),
         mediaType: finalImageUrl ? 'image' : null,
         mediaUrl: finalImageUrl,
@@ -1587,7 +1589,7 @@ function CommunityPage() {
       const res = await http.post(`/api/v1/social/posts/${postId}/comments`, {
         authorId: myId,
         authorName: myName,
-        authorAvatar: myAvatar,
+        authorAvatar: apiAvatar,
         authorRole: isAdmin ? 'Quản trị viên' : 'Giáo viên',
         content: text,
         parentCommentId: parentCommentId || null,
