@@ -16,6 +16,7 @@ import {
 import Badge from '@/components/ui/Badge'
 import { cn } from '@/lib/utils'
 import {
+  aiAuthor,
   STATUS_BADGE,
   mapAiTypeToExamCategory,
   EXAM_CATEGORY_NAMES,
@@ -237,6 +238,7 @@ export default function AiContentCard({
               {item.questions.length} câu hỏi
             </span>
           )}
+          {aiAuthor(item) && <span className="truncate text-xs text-ink-muted">Giáo viên {aiAuthor(item)}</span>}
         </div>
 
         {/* Action buttons */}
