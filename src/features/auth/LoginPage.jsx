@@ -2,14 +2,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import {
   AlertTriangle,
   ArrowLeft,
-  CheckCircle2,
   Eye,
   EyeOff,
   GraduationCap,
   Lock,
   Mail,
   RefreshCw,
-  ShieldAlert,
   ShieldCheck,
 } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
@@ -20,8 +18,6 @@ import { z } from 'zod'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import Input from '@/components/ui/Input'
-import api from '@/lib/api'
-import { maskEmail } from '@/lib/utils'
 import * as authApi from './api'
 import { useAuthStore } from '@/store/authStore'
 import OtpInputGroup from './components/OtpInputGroup'
@@ -35,8 +31,7 @@ const schema = z.object({
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [step, setStep] = useState('CREDENTIALS') // 'CREDENTIALS' | 'OTP'
-  const [pendingAuth, setPendingAuth] = useState(null)
-  const [expectedOtp, setExpectedOtp] = useState('')
+  const [challenge, setChallenge] = useState(null) // { challengeId, maskedEmail } do máy chủ trả về
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', ''])
   const [otpError, setOtpError] = useState('')
   const [resendTimer, setResendTimer] = useState(60)
@@ -74,36 +69,6 @@ export default function LoginPage() {
   }, [step, resendTimer])
 
   /**
-   * Sinh mã ngẫu nhiên 6 chữ số và gửi qua hệ thống email notification
-   */
-  const sendOtpEmail = async (targetUser, token) => {
-    const newOtp = Math.floor(100000 + Math.random() * 900000).toString()
-    setExpectedOtp(newOtp)
-
-    const authToken = token || pendingAuth?.accessToken
-    try {
-      await api.post('/notifications/email', {
-        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
-        data: {
-          to: targetUser.email,
-          subject: '[SmartEnglish AI] Mã xác thực đăng nhập Quản trị',
-          templateType: 'AUTH_OTP',
-          templateVariables: {
-            otp: newOtp,
-            name: targetUser.displayName || targetUser.username,
-          },
-        },
-      })
-    } catch (err) {
-      // Không có kênh nào khác để lấy mã → báo lỗi rõ ràng thay vì để người dùng chờ mã không bao giờ tới
-      toast.error('Không thể gửi mã xác thực qua email: ' + (err.message || 'Lỗi server'))
-      throw err
-    }
-
-    return newOtp
-  }
-
-  /**
    * Bước 1: Xác thực Email/Username và Mật khẩu
    */
   const onSubmitCredentials = async (values) => {
@@ -111,30 +76,21 @@ export default function LoginPage() {
     clearSession()
 
     try {
+      // Máy chủ kiểm tra mật khẩu, tự sinh và gửi mã OTP; chưa cấp token ở bước này
       const data = await authApi.login({
         emailOrUsername: values.email.trim(),
         password: values.password,
       })
-
-      const user = data?.user
-      if (!user) {
-        throw new Error('Dữ liệu tài khoản trả về không hợp lệ')
+      if (!data?.challengeId) {
+        throw new Error('Không thể bắt đầu bước xác thực. Vui lòng thử lại.')
       }
 
-      const role = String(user.role || '').toLowerCase()
-      if (role === 'student') {
-        throw new Error('Tài khoản học viên không thể truy cập trang Quản trị. Vui lòng dùng ứng dụng di động SmartEnglish!')
-      }
-
-      // Lưu phiên xác thực tạm thời và gửi mã OTP qua hòm thư thật
-      setPendingAuth(data)
-      await sendOtpEmail(user, data.accessToken)
-
+      setChallenge({ challengeId: data.challengeId, maskedEmail: data.maskedEmail })
       setStep('OTP')
-      setResendTimer(60)
+      setResendTimer(data.resendAfterSec ?? 60)
       setOtpDigits(['', '', '', '', '', ''])
       setOtpError('')
-      toast.success(`Đã gửi mã xác thực 6 số đến ${maskEmail(user.email)}. Vui lòng kiểm tra hộp thư!`)
+      toast.success(`Đã gửi mã xác thực đến ${data.maskedEmail}`)
     } catch (err) {
       console.error('Đăng nhập thất bại:', err)
       setError('root', {
@@ -148,6 +104,7 @@ export default function LoginPage() {
    */
   const handleConfirmOtp = async (codeToVerify) => {
     const code = codeToVerify || otpDigits.join('')
+    if (!challenge?.challengeId || isVerifyingOtp) return
     if (code.length < 6) {
       setOtpError('Vui lòng nhập đủ 6 chữ số của mã xác thực.')
       return
@@ -157,20 +114,18 @@ export default function LoginPage() {
     setOtpError('')
 
     try {
-      // Kiểm tra tính hợp lệ của mã OTP
-      if (code !== expectedOtp) {
-        setOtpError('Mã OTP không chính xác. Vui lòng kiểm tra lại hộp thư hoặc nhấn gửi lại mã.')
-        setIsVerifyingOtp(false)
-        return
+      // Máy chủ kiểm tra mã; đúng mã mới trả token
+      const data = await authApi.verifyLoginOtp({ challengeId: challenge.challengeId, otpCode: code })
+      if (String(data?.user?.role || '').toLowerCase() === 'student') {
+        throw new Error('Tài khoản học viên không thể truy cập trang Quản trị.')
       }
-
-      // Hoàn tất xác thực 2 bước -> Lưu session chính thức
-      setSession(pendingAuth)
+      setSession(data)
       toast.success('Xác thực bảo mật thành công!')
 
       const redirectTo = location.state?.from?.pathname ?? '/app'
       navigate(redirectTo, { replace: true })
     } catch (err) {
+      setOtpDigits(['', '', '', '', '', ''])
       setOtpError(err.message || 'Có lỗi xảy ra khi xác thực mã. Vui lòng thử lại.')
     } finally {
       setIsVerifyingOtp(false)
@@ -181,17 +136,18 @@ export default function LoginPage() {
    * Gửi lại mã OTP mới qua email
    */
   const handleResendOtp = async () => {
-    if (resendTimer > 0 || isResendingOtp || !pendingAuth?.user) return
+    if (resendTimer > 0 || isResendingOtp || !challenge?.challengeId) return
 
     setIsResendingOtp(true)
     setOtpError('')
     try {
-      await sendOtpEmail(pendingAuth.user, pendingAuth.accessToken)
-      setResendTimer(60)
+      const data = await authApi.resendLoginOtp({ challengeId: challenge.challengeId })
+      setChallenge({ challengeId: data.challengeId, maskedEmail: data.maskedEmail })
+      setResendTimer(data.resendAfterSec ?? 60)
       setOtpDigits(['', '', '', '', '', ''])
-      toast.success(`Đã gửi lại mã xác thực mới đến ${maskEmail(pendingAuth.user.email)}. Vui lòng kiểm tra hộp thư!`)
+      toast.success(`Đã gửi lại mã xác thực đến ${data.maskedEmail}`)
     } catch (err) {
-      toast.error('Gửi lại mã thất bại: ' + (err.message || 'Lỗi server'))
+      toast.error(err.message || 'Gửi lại mã thất bại. Vui lòng thử lại.')
     } finally {
       setIsResendingOtp(false)
     }
@@ -202,8 +158,7 @@ export default function LoginPage() {
    */
   const handleBackToCredentials = () => {
     setStep('CREDENTIALS')
-    setPendingAuth(null)
-    setExpectedOtp('')
+    setChallenge(null)
     setOtpDigits(['', '', '', '', '', ''])
     setOtpError('')
   }
@@ -310,7 +265,7 @@ export default function LoginPage() {
             <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-center">
               <p className="text-[11px] text-slate-500">Mã xác thực đã được gửi tới địa chỉ:</p>
               <p className="text-xs font-bold text-slate-900 mt-0.5 font-mono">
-                {maskEmail(pendingAuth?.user?.email)}
+                {challenge?.maskedEmail}
               </p>
             </div>
 

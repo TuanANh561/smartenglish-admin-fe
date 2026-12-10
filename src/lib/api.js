@@ -148,6 +148,8 @@ function clearTokens() {
 // nếu không sẽ lặp vô hạn.
 const NO_RETRY_ENDPOINTS = new Set([
   ENDPOINTS.auth.login,
+  ENDPOINTS.auth.loginVerifyOtp,
+  ENDPOINTS.auth.loginResendOtp,
   ENDPOINTS.auth.refresh,
   '/auth/login',
   '/auth/admin/login',
