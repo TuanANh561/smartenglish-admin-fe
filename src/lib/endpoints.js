@@ -14,6 +14,8 @@ export const ENDPOINTS = {
   // ── auth-service ────────────────────────────────────────────────
   auth: {
     login: '/auth/admin/login',
+    loginVerifyOtp: '/auth/admin/login/verify-otp',
+    loginResendOtp: '/auth/admin/login/resend-otp',
     logout: '/auth/logout',
     refresh: '/auth/refresh',
     me: '/users/me',

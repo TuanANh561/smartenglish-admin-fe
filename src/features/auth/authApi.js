@@ -5,21 +5,25 @@ import { ENDPOINTS } from '@/lib/endpoints'
  * Lớp gọi dữ liệu xác thực.
  */
 
-export const login = async (payload) => {
-  const body = {
-    emailOrUsername: payload.emailOrUsername || payload.email || payload.username,
-    password: payload.password,
-  }
-  try {
-    return await api.post('/auth/login', { data: body })
-  } catch (err) {
-    // Fallback sang /auth/admin/login nếu đăng nhập bằng username không chứa @
-    if (!String(body.emailOrUsername || '').includes('@') || err?.status === 404) {
-      return await api.post(ENDPOINTS.auth.login, { data: body })
-    }
-    throw err
-  }
-}
+/**
+ * Bước 1 đăng nhập trang quản trị: kiểm tra mật khẩu, máy chủ gửi mã OTP qua email.
+ * Trả về { requireOtp, challengeId, maskedEmail, expiresInSec, resendAfterSec } — chưa có token.
+ */
+export const login = (payload) =>
+  api.post(ENDPOINTS.auth.login, {
+    data: {
+      emailOrUsername: payload.emailOrUsername || payload.email || payload.username,
+      password: payload.password,
+    },
+  })
+
+/** Bước 2: gửi mã OTP để máy chủ kiểm tra; đúng mã mới nhận token và thông tin tài khoản. */
+export const verifyLoginOtp = ({ challengeId, otpCode }) =>
+  api.post(ENDPOINTS.auth.loginVerifyOtp, { data: { challengeId, otpCode } })
+
+/** Gửi lại mã OTP cho phiên xác thực đang chờ; trả về challengeId mới. */
+export const resendLoginOtp = ({ challengeId }) =>
+  api.post(ENDPOINTS.auth.loginResendOtp, { data: { challengeId } })
 
 export const logout = () => {
   const refreshToken = typeof window !== 'undefined' ? localStorage.getItem(REFRESH_TOKEN_KEY) : null

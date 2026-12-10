@@ -65,81 +65,9 @@ export function useSudoMode() {
 
     setIsVerifying(true)
     try {
-      let isVerified = false
-
-      // 1. Thử gọi backend verify-sudo
-      try {
-        const res = await api.post('/auth/verify-sudo', { password: password.trim() })
-        if (res?.success || res?.status === 200 || res?.expiresInSeconds) {
-          isVerified = true
-        }
-      } catch (err) {
-        const statusCode = err?.status || err?.response?.status || 0
-        const isNotMapped =
-          statusCode === 404 ||
-          statusCode === 500 ||
-          err?.message?.includes('No static resource') ||
-          err?.message?.includes('Máy chủ gặp sự cố')
-
-        if (isNotMapped) {
-          try {
-            const rawUser = localStorage.getItem('se_admin_user')
-            const currentUser = rawUser ? JSON.parse(rawUser) : null
-            const candidateEmails = [
-              currentUser?.email,
-              currentUser?.username,
-              'admin@smartenglish.com',
-              'nguyentuananh11a1.lhpt@gmail.com',
-            ].filter(Boolean)
-
-            let lastErr = null
-            for (const emailOrUsername of candidateEmails) {
-              try {
-                const loginRes = await api.post('/auth/admin/login', {
-                  emailOrUsername,
-                  password: password.trim(),
-                })
-                if (loginRes?.accessToken || loginRes?.data?.accessToken || loginRes?.status === 200) {
-                  isVerified = true
-                  break
-                }
-              } catch (candidateErr) {
-                lastErr = candidateErr
-              }
-            }
-
-            if (!isVerified && lastErr) {
-              throw lastErr
-            }
-          } catch (loginErr) {
-            const errStatus = loginErr?.status || loginErr?.response?.status || 0
-            if (errStatus === 400 || errStatus === 401 || errStatus === 403 || errStatus === 409) {
-              throw new Error(
-                loginErr?.message ||
-                  loginErr?.response?.data?.message ||
-                  'Mật khẩu quản trị viên không chính xác',
-              )
-            }
-            const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
-            if (isMock || loginErr?.message?.includes('Network')) {
-              if (
-                password === 'Demo@123' ||
-                password === 'Password123@' ||
-                password === 'admin123' ||
-                password === '123456'
-              ) {
-                isVerified = true
-              } else {
-                throw new Error('Mật khẩu quản trị viên không chính xác')
-              }
-            } else {
-              throw loginErr
-            }
-          }
-        } else {
-          throw err
-        }
-      }
+      // Máy chủ kiểm tra mật khẩu của tài khoản đang đăng nhập
+      const res = await api.post('/auth/verify-sudo', { password: password.trim() })
+      const isVerified = Boolean(res?.success || res?.expiresInSeconds)
 
       if (isVerified) {
         const newExpiry = Date.now() + SUDO_DURATION_MS

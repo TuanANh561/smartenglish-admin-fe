@@ -1,27 +1,8 @@
 import { useEffect } from 'react'
-import { useMutation } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '@/store/authStore'
 import { TOKEN_KEY } from '@/lib/api'
 import * as authApi from '../api'
-
-export function useLogin() {
-  const setSession = useAuthStore((state) => state.setSession)
-  const clearSession = useAuthStore((state) => state.clearSession)
-
-  return useMutation({
-    mutationFn: authApi.login,
-    onSuccess: (data) => {
-      const role = String(data?.user?.role || '').trim().toLowerCase()
-      if (role === 'student') {
-        clearSession()
-        throw new Error('Tài khoản học viên không thể truy cập trang quản trị.')
-      }
-      setSession(data)
-      toast.success('Đăng nhập thành công')
-    },
-  })
-}
 
 export function useLogout() {
   const clearSession = useAuthStore((state) => state.clearSession)
